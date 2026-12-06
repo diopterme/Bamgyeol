@@ -1,160 +1,159 @@
-# Bamgyeol (밤결)
+# 밤결 (Bamgyeol)
 
-English · [한국어](README.ko.md)
+[English](README.en.md) · 한국어
 
-Bamgyeol removes noise from night-sky videos and timelapse photo sequences on macOS and Windows. It aligns neighboring frames and stacks them. It can also remove flicker, brighten stars and remove specks.
+밤하늘 영상과 타임랩스 사진 묶음의 노이즈를 지우는 맥·윈도우 앱입니다. 앞뒤 여러 장을 맞춰 겹칩니다. 깜빡임 잡기, 별 밝게, 잡티 지우기도 합니다.
 
-## Download
+## 받기
 
-Get the latest version from [Releases](https://github.com/diopterme/bamgyeol/releases/latest).
+새 판은 [Releases](https://github.com/diopterme/bamgyeol/releases/latest)에서 받을 수 있습니다.
 
-| System | File | Requirements |
+| 시스템 | 파일 | 필요한 것 |
 |---|---|---|
-| macOS | `Bamgyeol_<version>_aarch64.dmg` | Apple Silicon, macOS 27.2 or later |
-| Windows | `Bamgyeol_<version>_x64-setup.exe` | 64-bit Windows. An NVIDIA GPU (RTX 20 series or newer) is used when present |
+| 맥 | `Bamgyeol_<판>_aarch64.dmg` | Apple Silicon, macOS 27.2 이상 |
+| 윈도우 | `Bamgyeol_<판>_x64-setup.exe` | 64비트 윈도우. NVIDIA 그래픽 카드(RTX 20 이상)가 있으면 씁니다 |
 
-- On macOS, open the dmg and drag Bamgyeol into Applications. The app is signed and notarized.
-- On Windows, run the installer. It installs into your user folder and needs no administrator rights. The installer is not signed, so SmartScreen may warn you. Click "More info", then "Run anyway".
+- 맥에서는 dmg를 열고 밤결을 응용 프로그램 폴더로 끌어 놓으면 됩니다. 서명과 공증이 되어 있습니다.
+- 윈도우에서는 설치 파일을 실행하면 됩니다. 사용자 폴더에 설치되고 관리자 권한은 필요 없습니다. 설치 파일에 서명이 없어 SmartScreen 경고가 뜰 수 있습니다. 이때는 "추가 정보"를 누른 뒤 "실행"을 누르면 됩니다.
 
-## Features
+## 기능
 
-- Opens a video (ProRes, HEVC, H.264 and others) or a folder of photos (JXL, TIFF, PNG, JPG, HEIC, AVIF, RAW).
-- Supports sRGB, P3 and Rec.2020 color. Supports SDR, PQ (including Dolby Vision), HLG and gain maps, in 8, 10 or 16 bit.
-- Processes frames larger than 8K in strips, so they fit in memory.
-- Has four blend modes. Fine (the default) keeps moving things sharp. Strong also removes passing planes and satellites. Average takes the plain mean. Echo keeps fading trails of the lights in past frames.
-- Has two alignment modes. Star align moves the sky and the ground separately. Motion align moves each small tile on its own, for shots where the camera moves.
-- Saves videos as ProRes (default), HEVC or H.264, and photos as HEIC, TIFF, PNG, JPG, JXL or AVIF. It keeps HDR metadata, color tags and EXIF. Result names end with `_denoised`.
-- Computes on the GPU with Metal on macOS and CUDA on Windows. Without a supported GPU it uses the CPU.
-- Renders queued jobs one after another. You can pause a job and resume it later.
-- Can run as a server, so you can use it from a browser on another device.
-- Shows Korean on a Korean system and English on any other.
+- 영상(ProRes, HEVC, H.264 등)이나 사진 묶음 폴더(JXL, TIFF, PNG, JPG, HEIC, AVIF, RAW)를 엽니다.
+- 색은 sRGB, P3, Rec.2020, 밝기는 SDR, PQ(돌비비전 포함), HLG, 게인맵을 다루고, 8·10·16비트를 다룹니다. 8K보다 큰 장은 띠로 나눠 계산합니다.
+- 겹치는 방식은 넷입니다. 섬세하게(기본)는 움직이는 것을 또렷하게 둡니다. 강하게는 지나가는 비행기와 위성까지 지웁니다. 평균은 그냥 평균을 냅니다. 잔상은 지나간 장의 불빛을 옅게 남깁니다.
+- 맞추는 방식은 둘입니다. 별 정렬은 하늘과 땅을 따로 맞춥니다. 움직임 정렬은 작은 조각마다 따로 맞춰, 카메라가 움직이는 장면에 씁니다.
+- 영상은 ProRes(기본), HEVC, H.264로, 사진은 HEIC, TIFF, PNG, JPG, JXL, AVIF로 저장합니다. HDR 메타데이터, 색 태그, EXIF를 그대로 옮기고, 결과 이름 끝에 `_denoised`를 붙입니다.
+- 맥은 Metal, 윈도우는 CUDA로 GPU 계산을 합니다. 맞는 GPU가 없으면 CPU로 계산합니다.
+- 작업 줄에 넣은 작업을 차례로 렌더합니다. 멈췄다가 나중에 이어 할 수 있습니다.
+- 서버로 띄워 다른 기기 브라우저에서 쓸 수 있습니다.
+- 한국어 시스템에서는 한국어, 그 밖에서는 영어로 보입니다.
 
-## Usage
+## 쓰는 법
 
-The app has five tabs.
+앱에는 탭이 다섯 개 있습니다.
 
-1. **Open.** Pick a video or a photo folder.
-2. **Align.** Choose the alignment mode, check the sky and ground boundary, and measure the noise.
-3. **Blend · Preview.** Set the blend mode and the other settings, and compare the result with the original.
-4. **Save · Jobs.** Choose the format and the destination, and add the job to the queue.
-5. **Settings.** Set the save defaults, the compute device, the memory limit and the color theme. The About section shows the version and the licenses.
+1. **열기.** 영상이나 사진 폴더를 고릅니다.
+2. **정렬.** 맞추는 방식을 고르고, 하늘과 땅 경계를 확인하고, 노이즈를 잽니다.
+3. **섞기·미리보기.** 겹치는 방식과 다른 손잡이를 정하고, 원본과 결과를 비교합니다.
+4. **저장·작업.** 형식과 저장할 곳을 정하고 작업 줄에 넣습니다.
+5. **환경설정.** 저장 기본값, 계산 장치, 메모리 한도, 색 테마를 정합니다. 정보 칸에서 판과 라이선스를 볼 수 있습니다.
 
-### Command line
+### 명령줄
 
-`vn-render` is the renderer the app runs for each job. You can also run it on its own.
+`vn-render`는 앱이 작업마다 돌리는 렌더러입니다. 따로 돌릴 수도 있습니다.
 
 ```sh
-vn-render all <video file or photo folder> <output folder> [--settings JSON] [--format jxl|tiff|...] [--video prores|hevc|h264]
-vn-render all --help   # all options
-vn-render schema       # all settings with their defaults
+vn-render all <영상 파일 또는 사진 폴더> <출력 폴더> [--settings JSON] [--format jxl|tiff|...] [--video prores|hevc|h264]
+vn-render all --help   # 옵션 전체
+vn-render schema       # 설정 전체와 기본값
 ```
 
-### Remote use
+### 원격으로 쓰기
 
-Start Bamgyeol as a server on one computer and open its screen in a browser on another device. The server does all the computing and keeps the sources and results. The browser receives only preview images.
+한 컴퓨터에서 밤결을 서버로 띄우고, 다른 기기 브라우저에서 같은 화면을 열 수 있습니다. 계산은 서버가 하고, 원본과 결과도 서버에 있습니다. 브라우저는 미리보기 그림만 받습니다.
 
 ```sh
-# macOS
-/Applications/Bamgyeol.app/Contents/MacOS/Bamgyeol --server     # another port: --port 8000
-# Windows (runs in the background without a console window)
+# 맥
+/Applications/Bamgyeol.app/Contents/MacOS/Bamgyeol --server     # 포트 바꾸기: --port 8000
+# 윈도우(까만 창 없이 뒤에서 돎)
 "%LOCALAPPDATA%\Bamgyeol\Bamgyeol.exe" --server
 ```
 
-- Open `http://<server address>:7480` in the browser.
-- The server writes its address and errors to `server.log` in the app data folder. That folder is `~/Library/Application Support/kr.vn.app/` on macOS and `%APPDATA%\kr.vn.app\` on Windows.
-- Stop it with `Ctrl+C` or `pkill -f "Bamgyeol --server"` on macOS, and `taskkill /IM Bamgyeol.exe` on Windows.
-- Only one Bamgyeol runs on a computer. If the app or the server is already running, the second one quits.
-- The server shares the queue with the app and starts waiting jobs when it starts.
-- In the browser you pick files on the server's drives. Drag and drop and the "show result" buttons do not work remotely. Reloading the page keeps the opened video or folder, the current tab and the sky brush strokes until the server restarts.
-- On a phone in portrait, the picture is on top and the settings are below. Zoom with two fingers.
-- On Windows, allow Bamgyeol in the firewall the first time so other devices can connect.
+- 브라우저에서 `http://<서버 주소>:7480`을 열면 됩니다.
+- 서버는 켠 주소와 오류를 앱 자료 폴더의 `server.log`에 적습니다. 그 폴더는 맥 `~/Library/Application Support/kr.vn.app/`, 윈도우 `%APPDATA%\kr.vn.app\`입니다.
+- 끌 때는 맥에서 `Ctrl+C`나 `pkill -f "Bamgyeol --server"`, 윈도우에서 `taskkill /IM Bamgyeol.exe`를 씁니다.
+- 한 컴퓨터에서는 밤결이 하나만 켜집니다. 앱이나 서버가 이미 켜져 있으면 나중에 켠 쪽이 끝납니다.
+- 서버는 앱과 작업 줄을 같이 쓰고, 켜지면 기다리던 작업을 바로 돌립니다.
+- 브라우저에서는 서버 드라이브의 파일을 고릅니다. 끌어 놓기와 "결과 보기" 단추는 원격에서 쓸 수 없습니다. 페이지를 새로 고쳐도 열린 원본, 보던 탭, 하늘 붓칠은 서버를 다시 켤 때까지 남습니다.
+- 휴대폰 세로 화면에서는 그림이 위, 손잡이가 아래에 있습니다. 두 손가락으로 확대할 수 있습니다.
+- 윈도우는 처음 켤 때 방화벽에서 밤결을 허용해야 다른 기기가 붙을 수 있습니다.
 
-> **Warning.** The server has no login. Anyone who can reach the address can browse the server's files and write results. Use it only on a local network or a private network such as Tailscale. Do not expose it to the internet.
+> **주의.** 서버에는 로그인이 없습니다. 주소에 닿는 누구나 서버 파일을 보고 결과를 쓸 수 있습니다. 내부망이나 테일스케일 같은 사설망에서만 쓰고, 인터넷에는 열지 마세요.
 
-## Building from source
+## 소스에서 빌드하기
 
-### Requirements
+### 필요한 것
 
-- CMake, Rust (cargo), Node.js and tauri-cli 2.
-- A Python virtual environment for the test tools: `python3 -m venv .venv && .venv/bin/pip install -r lab/requirements.txt`.
-- macOS: `brew install pkgconf x264 x265 aom svt-av1 jpeg-xl libraw exiftool`.
-- Windows: Visual Studio C++ tools, the CUDA toolkit, and MSYS2 for building ffmpeg. The other tool folders are listed at the top of `app/package/win.bat`.
+- CMake, Rust(cargo), Node.js, tauri-cli 2.
+- 시험 도구용 파이썬 가상 환경: `python3 -m venv .venv && .venv/bin/pip install -r lab/requirements.txt`.
+- 맥: `brew install pkgconf x264 x265 aom svt-av1 jpeg-xl libraw exiftool`.
+- 윈도우: Visual Studio C++ 도구, CUDA 툴킷, ffmpeg 빌드용 MSYS2. 나머지 도구 폴더는 `app/package/win.bat` 맨 위에 적혀 있습니다.
 
-### Build
+### 빌드
 
 ```sh
-# C++ core as a Python module, for the lab tests
+# C++ 코어를 파이썬 모듈로(lab 시험용)
 cmake -S cpp -B build/cpp -DPYTHON_EXE=$PWD/.venv/bin/python && cmake --build build/cpp -j8
 
-# Renderer, written to build/rust/release/vn-render
+# 렌더러, 결과는 build/rust/release/vn-render
 cd rust && cargo build --release
 
-# App for development, without the bundled tools
+# 개발용 앱, 앱 안에 도구 없음
 cd app && npm install && cargo tauri build
 ```
 
-An app built with `cargo tauri build` alone has no ffmpeg and stops with an ffprobe error. To build an app for other people, use the packaging scripts below.
+`cargo tauri build`만 한 앱에는 ffmpeg가 없어 "ffprobe 실패"로 멈춥니다. 다른 사람에게 줄 앱은 아래 묶기 스크립트로 만듭니다.
 
-A plain `cargo build` of the app leaves out the UI files, so the app looks for a dev server. To build without tauri-cli, run `cargo build --release --features tauri/custom-protocol`.
+그냥 `cargo build`로 앱을 만들면 화면 파일이 빠져서 앱이 개발 서버를 찾습니다. tauri-cli 없이 만들려면 `cargo build --release --features tauri/custom-protocol`을 쓰면 됩니다.
 
-To work on the UI without computing, run `cd app && npm run dev` and open `http://localhost:5173/?demo=adj`.
+계산 없이 화면만 고칠 때는 `cd app && npm run dev`를 돌리고 `http://localhost:5173/?demo=adj`를 열면 됩니다.
 
-The settings keys are defined in `lab/jobs.py`. After you change them, run `lab/gen_settings.py` to regenerate `cpp/src/settings.h`, then rebuild C++ and Rust.
+설정 키는 `lab/jobs.py`에서 정합니다. 고친 뒤에는 `lab/gen_settings.py`로 `cpp/src/settings.h`를 다시 만들고, C++와 Rust를 다시 빌드해야 합니다.
 
-### Packaging
+### 묶기
 
-On macOS:
+맥:
 
 ```sh
-python3 app/package/mac.py                # release/Bamgyeol.app and the dmg, signed and notarized
-python3 app/package/mac.py --no-notarize  # stop after signing
-python3 app/package/licenses.py           # release/bamgyeol-<version>-sources-macos.tar
+python3 app/package/mac.py                # release/Bamgyeol.app과 dmg, 서명·공증
+python3 app/package/mac.py --no-notarize  # 서명까지만
+python3 app/package/licenses.py           # release/bamgyeol-<판>-sources-macos.tar
 ```
 
-`mac.py` builds ffmpeg from the official source with only the parts Bamgyeol uses (`app/package/ffmpeg.py`). It copies ffmpeg, the JXL tools, exiftool and vn-render into the app, and puts the license texts of every bundled part in `Contents/Resources/licenses`. Signing needs a Developer ID certificate. Notarization reads the keychain profile `notary`.
+`mac.py`는 ffmpeg를 공식 원본에서 밤결이 쓰는 부품만 켜서 빌드합니다(`app/package/ffmpeg.py`). ffmpeg, JXL 도구, exiftool, vn-render를 앱 안에 넣고, 함께 넣은 부품의 라이선스 글을 `Contents/Resources/licenses`에 넣습니다. 서명에는 Developer ID 인증서가 필요하고, 공증은 키체인 프로필 `notary`를 씁니다.
 
-On Windows:
+윈도우:
 
-1. On the Mac, run `python3 app/package/licenses.py npm`. Copy `build/dist` and `build/npm-licenses` to the Windows checkout.
-2. In the MSYS2 UCRT64 shell, run `python app/package/windows.py`. It builds ffmpeg, gathers the libheif tools and the license texts into `build/app/winparts`, and writes `release/bamgyeol-<version>-sources-windows.tar`.
-3. Run `app\package\win.bat`. It builds the NSIS installer `Bamgyeol_<version>_x64-setup.exe`. Add `/S` to the installer for a silent install.
+1. 맥에서 `python3 app/package/licenses.py npm`을 돌린 뒤, `build/dist`와 `build/npm-licenses`를 윈도우 쪽 폴더로 옮깁니다.
+2. MSYS2 UCRT64 셸에서 `python app/package/windows.py`를 돌립니다. ffmpeg를 빌드하고 libheif 도구와 라이선스 글을 `build/app/winparts`에 모으고, `release/bamgyeol-<판>-sources-windows.tar`를 만듭니다.
+3. `app\package\win.bat`을 돌리면 NSIS 설치 파일 `Bamgyeol_<판>_x64-setup.exe`가 나옵니다. 조용히 설치하려면 설치 파일에 `/S`를 붙입니다.
 
-Upload the two source bundles to the same release as the app.
+원본 코드 묶음 두 개는 앱과 같은 Releases에 올립니다.
 
-## Project layout
+## 폴더 구성
 
-| Folder | Contents |
+| 폴더 | 내용 |
 |---|---|
-| `cpp/` | C++20 compute core. GPU code is in `cpp/src/gpu/`, the C API in `cpp/capi/vn_c.h` |
-| `rust/` | Crate `vn` (input and output, render flow, memory planning) and the renderer `vn-render` |
-| `app/` | User interface (Tauri 2 and React 19). The backend is in `app/src-tauri/src/`, the packaging scripts in `app/package/` |
-| `lab/` | Python reference implementation and test tools |
-| `build/` | Build output, not in git |
-| `release/` | Finished apps, installers and source bundles, not in git |
+| `cpp/` | C++20 계산 코어. GPU 코드는 `cpp/src/gpu/`, C API는 `cpp/capi/vn_c.h` |
+| `rust/` | 크레이트 `vn`(입출력, 렌더 흐름, 메모리 계획)과 렌더러 `vn-render` |
+| `app/` | 화면(Tauri 2, React 19). 뒤쪽은 `app/src-tauri/src/`, 묶기 스크립트는 `app/package/` |
+| `lab/` | 파이썬 정답 구현과 시험 도구 |
+| `build/` | 빌드 결과, git에 없음 |
+| `release/` | 다 만든 앱, 설치 파일, 원본 코드 묶음, git에 없음 |
 
-## Tests
-
-```sh
-cd rust && cargo test                        # engine and renderer
-cd app/src-tauri && cargo test --release     # app backend
-cd app && npm run check && npm run lint      # UI type check and ESLint
-cd app && npm run check:rules                # UI rules match rust/tests/ui_rules.json
-cd lab && ../.venv/bin/python check_all.py   # Python reference checks
-cd lab && ../.venv/bin/python cpp_bridge.py check_all.py   # the same checks on the C++ core
-```
-
-`lab/golden.py` checks whole renders. `make` runs `vn-render` with each settings combination on fixed inputs and records pixel hashes. `check` compares a new build against those hashes. The inputs are in `sample/` and `lab/out/`, which are not in git.
-
-The app self-test opens a video or folder, previews it, walks through the Align tab and the queue, and writes one line per step (`app/src/auto.ts`).
+## 시험
 
 ```sh
-VN_APP_AUTO=<source> VN_APP_AUTO_OUT=<output folder> VN_APP_AUTO_LOG=<log file> release/Bamgyeol.app/Contents/MacOS/Bamgyeol
+cd rust && cargo test                        # 엔진·렌더러
+cd app/src-tauri && cargo test --release     # 앱 뒤쪽
+cd app && npm run check && npm run lint      # 화면 타입 검사, ESLint
+cd app && npm run check:rules                # 화면 규칙이 rust/tests/ui_rules.json과 같은지
+cd lab && ../.venv/bin/python check_all.py   # 파이썬 정답 검사
+cd lab && ../.venv/bin/python cpp_bridge.py check_all.py   # 같은 검사를 C++ 코어로
 ```
 
-To run the same test remotely, start the app with the same variables and `--server --port 7481`, then open `http://127.0.0.1:7481/` in headless Chrome (`--headless=new --user-data-dir=<empty folder>`). The app quits when the test ends.
+렌더 전체는 `lab/golden.py`로 확인합니다. `make`는 고정 입력으로 설정 조합마다 `vn-render`를 돌려 화소 해시를 적고, `check`는 새 빌드를 그 해시와 비교합니다. 입력은 `sample/`과 `lab/out/`에 있고 git에는 없습니다.
 
-## License
+앱 자동 시험은 원본을 열고, 미리보기를 띄우고, 정렬 탭과 작업 줄을 거치며 단계마다 한 줄씩 적습니다(`app/src/auto.ts`).
 
-Bamgyeol is free software under the [GNU GPL v3 or later](LICENSE). You can use, change and share it. If you share a changed version, you must publish its source code under the same license. It comes with no warranty.
+```sh
+VN_APP_AUTO=<원본> VN_APP_AUTO_OUT=<출력 폴더> VN_APP_AUTO_LOG=<기록 파일> release/Bamgyeol.app/Contents/MacOS/Bamgyeol
+```
 
-The app bundles [FFmpeg](https://ffmpeg.org) (GPLv3 build) and other programs, such as the JXL tools, LibRaw and ExifTool, each under its own license. Their license texts are in the app's licenses folder. Their source code is in the source bundles on [Releases](https://github.com/diopterme/bamgyeol/releases).
+같은 시험을 원격으로 돌리려면 같은 환경 변수와 `--server --port 7481`로 앱을 켜고, 헤드리스 크롬(`--headless=new --user-data-dir=<빈 폴더>`)으로 `http://127.0.0.1:7481/`을 열면 됩니다. 시험이 끝나면 앱이 꺼집니다.
+
+## 라이선스
+
+밤결은 [GNU GPL v3 이상](LICENSE) 조건의 자유 소프트웨어입니다. 누구나 쓰고, 고치고, 나눌 수 있습니다. 고친 것을 나눌 때는 그 원본 코드도 같은 조건으로 공개해야 합니다. 아무 보증 없이 나눠 드립니다.
+
+앱에는 [FFmpeg](https://ffmpeg.org)(GPLv3 빌드)와 JXL 도구, LibRaw, ExifTool 같은 다른 프로그램이 들어 있고, 프로그램마다 자기 라이선스를 따릅니다. 라이선스 글은 앱 안 licenses 폴더에 있고, 원본 코드는 [Releases](https://github.com/diopterme/bamgyeol/releases)의 원본 코드 묶음에 있습니다.
