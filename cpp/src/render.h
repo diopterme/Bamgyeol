@@ -38,6 +38,9 @@ struct RenderSetup {
   Plane sky;              // 하늘 지도(하늘 맞추기일 때)
   bool skyFollow = false; // 카메라가 움직임: 지도는 skyKey 장 것 → 장마다 땅 밀림만큼 옮겨 씀
   int skyKey = 0;
+  // 제자리 물체(steady.h steadyObjects, 하늘 지도와 같은 크기, 비면 없음): 가만있는 카메라 하늘 맞추기면 하늘 지도에서
+  // 빼고 그 둘레는 경계처럼 고름
+  Mask steady;
   int stripRows = -1; // 띠 높이: -1 = 자동(큰 장만), 0 = 통째
   // 띠일 때 맞춘 이웃을 장마다 한 번만 통째로 만들어 들고 띠마다 잘라 씀(띠마다 세 번 맞추던 것, 값 같음).
   // 메모리는 이웃 수 × 장 한 장(실수)만큼 더 — 메모리 계획이 들어갈 때만 켬. 16비트 보관과는 같이 안 씀.
@@ -108,6 +111,7 @@ class Renderer {
   }
   void keepOnly(int lo, int hi);    // [lo, hi) 밖 장은 버림
   void holdSky(FixedSky f, int fw); // sky_hold 일 때 씀. submit 으로 맡긴 장이 남아 있으면 안 됨(flush 먼저)
+  void setSteady(Mask m);           // 제자리 물체(RenderSetup::steady). 장을 넣기 전에(맡긴 장이 남아 있으면 안 됨)
   // u−1 장의 땅 점이 u 장 기준 어디로(prepare 가 skyFor 에 넘기는 한 걸음과 같은 계산, 두 장 다 넣은 뒤). 땅이 안
   // 보이면 없음
   std::optional<std::pair<double, double>> groundStep(int u);
@@ -173,8 +177,14 @@ class Renderer {
   std::map<int, std::vector<StarCand>> cands_;
   std::map<int, PlaneD> small_;
   PlaneD skySmall_; // 가만있는 카메라 하늘 지도를 줄인 것(옮겨 본 결과 확인용, retune 때 비움)
-  std::optional<std::optional<EdgeBand>> edgeBand_; // 경계 고르기 화소(하늘 지도가 같은 동안, retune 때 비움)
-  const std::optional<EdgeBand>& edgeRows(const Plane& sky);
+  std::optional<std::vector<EdgeBand>> edgeBand_; // 경계 고르기 화소(하늘 지도·구역 폭이 같은 동안, retune 때 비움)
+  int edgeR_ = 0;                                 // 그때 제자리 물체 고르기 구역 폭
+  const std::vector<EdgeBand>& edgeRows(const Plane& sky, int zoneR);
+  Mask cut_;                                    // 하늘 지도에서 뺀 제자리 물체 화소(비면 없음)
+  std::vector<std::pair<int, int>> cutSamples_; // 구역 폭 잴 뺀 화소
+  void carveSteady();                           // 받은 하늘 지도(su_.sky)에서 제자리 물체를 뺌(받을 때마다 한 번)
+  Plane sharpOf(int t);                         // 별 둘레 지도(제자리 물체 위 후보는 뺌)
+  int zoneReach(const Aligned& al) const;       // 이 장의 제자리 물체 고르기 구역 폭
   FixedSky fixedSky_; // 가만있는 카메라: 한 번 잰 하늘 움직임(장마다 디딤돌 대신 출발점, retune 때 비움)
   // frames_·stars_ 목록 자체(넣기·찾기·버리기)를 지킴: add 는 영상 읽는 뒤 스레드에서도 불림. 원소 참조는 넣고 빼도
   // 그대로라 찾은 뒤엔 잠금 없이 읽음(버리기는 그 장을 쓰는 일이 다 끝난 뒤에만).

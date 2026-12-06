@@ -135,6 +135,11 @@ impl Session {
     }
 
     /// 완성본에 넘길 고친 하늘 본 격자(고치지 않았으면 None)
+    /// 제자리 물체(원래 크기 0/1)
+    pub fn steady_full(&self) -> Option<&[u8]> {
+        self.steady.as_deref()
+    }
+
     pub fn sky_edit(&self) -> Option<(&[f32], usize, usize)> {
         self.sky_edit.as_ref().map(|(v, h, w)| (&v[..], *h, *w))
     }

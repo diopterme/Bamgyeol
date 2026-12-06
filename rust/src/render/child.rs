@@ -49,9 +49,13 @@ pub(super) fn relay(out: ChildStdout, mut log: File, tx: Sender<serde_json::Valu
 pub(super) fn analyze_step(path: &str, info: &MediaInfo, out: &str, s: &Settings, files: &AnalyzeFiles) -> Result<()> {
     say("", json!({"ev": "stage", "stage": "analyze"}));
     let mut c = step_cmd("analyze", path, info, out, chunk_on_gpu(s, false))?;
-    for (flag, v) in
-        [("--lumas", &files.lumas), ("--lumas-out", &files.lumas_out), ("--sky", &files.sky), ("--sky-motion", &files.sky_motion)]
-    {
+    for (flag, v) in [
+        ("--lumas", &files.lumas),
+        ("--lumas-out", &files.lumas_out),
+        ("--sky", &files.sky),
+        ("--sky-motion", &files.sky_motion),
+        ("--steady", &files.steady),
+    ] {
         if let Some(p) = v {
             c.args([flag, p]);
         }

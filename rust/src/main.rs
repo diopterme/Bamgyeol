@@ -140,6 +140,9 @@ struct AllArgs {
     /// 앱 준비 탭에서 잰 하늘 움직임 .json(설정 sky_hold 일 때) — 있으면 분석이 안 잼
     #[arg(long)]
     sky_motion: Option<String>,
+    /// 앱이 찾은 제자리 물체 .npy(원래 크기 0/1, 미리보기와 같은 것) — 있으면 분석이 안 찾음
+    #[arg(long)]
+    steady: Option<String>,
     /// 0 = 비교용 SDR 영상(before·after)을 안 만듦(앱 완성 작업)
     #[arg(long, value_parser = parse_bit, action = ArgAction::Set, default_value = "1")]
     compare: bool,
@@ -190,6 +193,7 @@ impl AllArgs {
                 lumas_out: std::env::var(render::LUMAS_OUT_ENV).ok(),
                 sky: self.sky.clone(),
                 sky_motion: self.sky_motion.clone(),
+                steady: self.steady.clone(),
             },
             compare: (self.compare, self.compare),
             trails_gap: self.trails_gap,
@@ -242,6 +246,8 @@ struct AnalyzeArgs {
     sky: Option<String>,
     #[arg(long)]
     sky_motion: Option<String>,
+    #[arg(long)]
+    steady: Option<String>,
 }
 
 #[derive(Args, Debug)]
@@ -459,6 +465,7 @@ fn run_analyze(a: &AnalyzeArgs) -> Result<()> {
         lumas_out: a.lumas_out.clone(),
         sky: a.sky.clone(),
         sky_motion: a.sky_motion.clone(),
+        steady: a.steady.clone(),
     };
     render::analyze(
         &source,

@@ -83,8 +83,17 @@ void vn_renderer_free(vn_renderer* r);
 #define VN_SKY_MOTION_LEN 32
 int vn_renderer_hold_sky(vn_renderer* r, const double* v);
 /* frames[mid] 기준 다른 장(같은 크기, 원본 차례 그대로)으로 하늘 움직임을 렌더처럼 재서 out[VN_SKY_MOTION_LEN] 에.
-   sky = 원래 크기 하늘 지도. 별이 모자라거나 카메라가 움직여 못 재면 *found = 0 */
-int vn_measure_sky(const vn_image* const* frames, int n, int mid, const float* sky, double* out, int* found);
+   sky = 원래 크기 하늘 지도, steady = 제자리 물체(h*w, 0/1 — NULL 이면 장이 7장일 때 그 장들로 찾음, 아니면 없이).
+   별이 모자라거나 카메라가 움직여 못 재면 *found = 0 */
+int vn_measure_sky(const vn_image* const* frames, int n, int mid, const float* sky, const uint8_t* steady, double* out,
+                   int* found);
+/* 제자리 물체(cpp/src/steady.h): 안 옮긴 7장(같은 크기, 차례대로) → out[h*w] 0/1, *any = 하나라도 있나 */
+int vn_steady_objects(const vn_image* const* frames, int n, uint8_t* out, int* any);
+/* 제자리 물체(vn_steady_objects 값, h*w = 하늘 지도 크기): 가만있는 카메라 하늘 맞추기면 하늘 지도에서 뺌.
+   장을 넣기 전에, 한 번만 */
+int vn_renderer_steady(vn_renderer* r, const uint8_t* m, int h, int w);
+/* 미리보기 제자리 물체(넣는 장 크기 h*w, NULL = 없음) — 렌더(vn_renderer_steady)와 같은 값이면 같은 결과 */
+int vn_preview_steady(vn_preview* p, const uint8_t* m, int h, int w);
 /* 영상 코드값 장 k 를 넣고 원본 미리보기(SDR 8비트, (h/down)*(w/down)*3)를 preview 에 씀 */
 int vn_renderer_add_codes(vn_renderer* r, int k, const uint16_t* codes, int h, int w, const double code_scale[4],
                           const char* matrix, int down, uint8_t* preview);

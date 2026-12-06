@@ -91,6 +91,7 @@ Renderer& Preview::rendererFor(const Settings& s) {
   rs.cells = su_.cells;
   rs.sky = su_.sky.size() ? su_.sky : Plane(1, 1); // 하늘 지도는 retune 에서 장마다
   rs.memoAlign = true;
+  rs.steady = steady_;
   rs.heldSky = su_.heldSky;
   rs.heldW = su_.heldW; // 섞기 쪽 손잡이만 바꾸면 이웃 맞추기는 앞 것 그대로
   rd_ = std::make_unique<Renderer>(std::move(rs));
@@ -100,6 +101,13 @@ Renderer& Preview::rendererFor(const Settings& s) {
   rdCellsN_ = s.flicker_cells;
   rdGpu_ = gpu;
   return *rd_;
+}
+
+void Preview::setSteady(Mask m) {
+  if (m.h == steady_.h && m.w == steady_.w && m.v == steady_.v) return;
+  steady_ = std::move(m);
+  rd_.reset();
+  cache_.clear();
 }
 
 const Image& Preview::rawAt(int k) const {

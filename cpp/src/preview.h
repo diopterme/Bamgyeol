@@ -48,6 +48,9 @@ class Preview {
   std::vector<NoiseProfile> autoProfiles(int t, int lo, int hi, const Settings& s);
   std::vector<NoiseProfile> boxProfiles(int t, int lo, int hi, const Settings& s, const std::vector<Rect>& boxes);
   void fixProfiles(std::vector<NoiseProfile> p); // 비면 자동으로
+  // 제자리 물체(steady.h, 넣는 장 크기, 비면 없음 — 렌더 RenderSetup::steady 와 같은 값을 줘야 같은 결과). 바뀌면
+  // 기억한 결과를 버림
+  void setSteady(Mask m);
   // 자동 기록이 재는 8×8 칸(flatBlocks): t 의 겹친 장 밝기에서
   std::vector<uint8_t> noiseSpots(int t, int lo, int hi, const Settings& s, int& bh, int& bw);
 
@@ -58,6 +61,7 @@ class Preview {
   void setSetup(PreviewSetup su) { su_ = std::move(su); }
 
  private:
+  Mask steady_; // 제자리 물체(setSteady) — 분석이 바뀌어도(setSetup) 그대로
   struct Entry {
     Settings s;
     int t = 0, lo = 0, hi = 0;

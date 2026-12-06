@@ -10,6 +10,7 @@
 #include "lang.h"
 #include "parallel.h"
 #include "prof.h"
+#include "render_job.h"
 #include "stars.h"
 
 namespace vn {
@@ -22,6 +23,7 @@ Renderer::Renderer(RenderSetup setup) : su_(std::move(setup)) {
   requireSupported(su_.s);
   if (su_.s.align == Align::Sky && su_.sky.size() == 0)
     throw std::invalid_argument(vn::tr("하늘 맞추기에는 하늘 지도가 필요합니다", "Sky alignment needs a sky mask"));
+  carveSteady();
 }
 
 // 16비트 보관: 원본 → 코드값(q). 코드로 정확히 안 돌아오는 화소가 하나라도 있으면 false(q 는 채우다 만 것)
@@ -167,53 +169,6 @@ const PlaneD& Renderer::smallY(int k) {
   return small_.emplace(k, std::move(p)).first->second;
 }
 
-// 카메라가 움직이면 하늘 지도도 땅과 함께 밀림: t−1 → t 땅 밀림을 이어 붙여 key 장 지도를 옮김.
-// 그 장 사이 땅을 못 찾으면 앞 걸음 그대로(일정한 속도로 도는 카메라).
-Plane Renderer::skyFor(int t, const std::map<int, SkyGround>& sg) {
-  if (!su_.skyFollow) return su_.sky;
-  if (t == su_.skyKey) {
-    drift_ = {0, 0};
-  } else {
-    if (t != lastT_ + 1)
-      throw std::invalid_argument(vn::tr("움직이는 하늘 지도는 key 장부터 차례로 처리해야 합니다",
-                                         "A moving sky mask must be processed in order from the key frame"));
-    auto it = sg.find(t - 1);
-    if (it != sg.end() && it->second.hasGround) step_ = {-it->second.ground.first, -it->second.ground.second};
-    drift_ = {drift_.first + step_.first, drift_.second + step_.second};
-  }
-  lastT_ = t;
-  return warpPlane(su_.sky, translation(-drift_.first, -drift_.second));
-}
-
-static std::vector<const SkyGround*> skyGroundsOf(const std::map<int, SkyGround>& sg, const std::vector<int>& js) {
-  std::vector<const SkyGround*> out;
-  for (int j : js) out.push_back(&sg.at(j));
-  return out;
-}
-
-const std::optional<EdgeBand>& Renderer::edgeRows(const Plane& sky) {
-  if (!edgeBand_) edgeBand_ = edgeBand(sky);
-  return *edgeBand_;
-}
-
-struct Renderer::Job {
-  int t = 0;
-  // 16비트 보관이면 풀어 쓴 가운데 장. ref 가 가리키므로 Job 이 옮겨져도 주소가 그대로여야 함(make_shared 로 옮김)
-  std::unique_ptr<Image> refOwned = std::make_unique<Image>();
-  const Image* ref = nullptr;
-  std::vector<Image> owned; // 맞춘 이웃(또는 16비트에서 풀어 쓴 장)
-  Frames nb;
-  Plane sky;
-  Plane sharp; // 별 둘레(하늘 쪽을 3차로 옮기는 곳), 하늘 맞추기일 때만
-  std::unique_ptr<Image>
-      cleaned;  // 잡티 지우기·어두운 점 메우기 한 가운데 장(GPU 섬세하게 — 섞기는 이것 기준, Job 이 옮겨져도 그대로)
-  Image merged; // 준비에서 겹치기까지 끝난 경우
-  Plane scale;  // 고르게 다듬기 σ 배율 지도(끔이면 빔)
-  std::shared_ptr<SimilarPrep> prep; // GPU 섬세하게: 섞기는 마무리에서
-  std::optional<OutSpec> out;        // 있으면 마무리에서 저장 코드값·미리보기까지
-  int nbCount = 0;                   // 섞은 이웃 수(바뀌면 노이즈 표를 다시 잼)
-};
-
 Image finishFrame(Image merged, const Plane& scale, const std::vector<NoiseProfile>& prof, const Plane& sky,
                   const Settings& s, const Color& color, int rows, bool onDevice) {
   Image final;
@@ -251,80 +206,6 @@ std::vector<int> Renderer::neighborsOf(int t, int lo, int hi) {
   std::vector<int> keep;
   for (size_t i : distinct(smallY(t), ys)) keep.push_back(js[i]);
   return keep;
-}
-
-// 이웃마다 하늘·땅 움직임(al.sg). 별 자리(기억해 둠)는 먼저 차례로, 이웃마다 하늘 맞추기는 동시에(난수 씨앗이 호출마다
-// 같아 결과 같음)
-void Renderer::skyGrounds(const Job& job, Aligned& al) {
-  const Image& ref = *job.ref;
-  const int t = job.t;
-  const std::vector<int>& js = al.js;
-  const Points& pt = stars(t);
-  std::vector<const Points*> pj;
-  for (int j : js) pj.push_back(&stars(j));
-  std::vector<SkyGround> got(js.size());
-  VN_PROF("align.skyAndGround");
-  auto one = [&](int i) {
-    Plane tmp;
-    got[i] = skyAndGround(ref[0], luma(js[i], tmp), reachFor(js[i] - t), &pt, pj[i]);
-    if (got[i].sky.kind != SkyModel::None) smallY(js[i]); // 확인용으로 미리(동시에)
-  };
-  if (su_.compact) { // 16비트 보관(메모리 마지막 수단)이면 밝기 장을 한 번에 여럿 풀지 않게 차례로
-    for (size_t i = 0; i < js.size(); ++i) one(int(i));
-  } else {
-    parallelFor(int(js.size()), [&](int a, int b) {
-      for (int i = a; i < b; ++i) one(i);
-    });
-  }
-  for (size_t i = 0; i < js.size(); ++i) al.sg[js[i]] = got[i];
-}
-
-// 옮겨 본 하늘이 안 옮긴 것보다 크게 어긋나면 안 옮김(새벽처럼 별 대신 엉뚱한 무늬로 맞춘 경우)
-void Renderer::keepSkies(const Job& job, Aligned& al) {
-  VN_PROF("align.keepSky");
-  int k = checkStep(w_);
-  const PlaneD& refS = smallY(job.t);
-  PlaneD moving; // 카메라가 움직이면 지도도 장마다 다름
-  if (su_.skyFollow)
-    moving = shrinkMean(job.sky, k);
-  else if (skySmall_.size() == 0)
-    skySmall_ = shrinkMean(job.sky, k);
-  const PlaneD& maskS = su_.skyFollow ? moving : skySmall_;
-  for (int j : al.js) {
-    SkyGround& g = al.sg[j];
-    if (g.sky.kind != SkyModel::None) g.sky = keepSkySmall(refS, smallY(j), maskS, k, g.sky, g.hasGround);
-  }
-}
-
-// 하늘 맞추기: 이웃마다 하늘·땅 움직임 → 하늘 지도 → (고정값 / 디딤돌) → 옮긴 게 더 나쁘면 안 옮김
-void Renderer::measureSky(Job& job, Aligned& al, bool hold) {
-  const Image& ref = *job.ref;
-  const int t = job.t;
-  const std::vector<int>& js = al.js;
-  const std::vector<int>& offsets = al.offsets;
-  std::map<int, SkyGround>& sg = al.sg;
-  skyGrounds(job, al);
-  {
-    VN_PROF("align.skyFor");
-    job.sky = skyFor(t, sg);
-  }
-  if (hold && job.sky.size()) {
-    // 한 번 재서 고정: 잰 움직임을 간격만큼 늘려 그대로(구름·해 질 녘·새벽에도, 아래 '옮긴 게 더 나쁘면 안 옮김' 검사도
-    // 안 함)
-    for (size_t i = 0; i < js.size(); ++i) sg[js[i]].sky = heldSky(su_.heldSky, su_.heldW, w_, offsets[i]);
-    job.sharp = sharpMap(cands(t), ref[0].h, ref[0].w);
-  }
-  if (!hold && job.sky.size() && !js.empty()) {
-    VN_PROF("align.stepSkies");
-    std::vector<const std::vector<StarCand>*> nbC;
-    std::vector<SkyGround> got;
-    for (int j : js) nbC.push_back(&cands(j)), got.push_back(sg[j]);
-    stepSkies(ref[0], cands(t), nbC, offsets, job.sky, su_.skyFollow, got, &fixedSky_);
-    for (size_t i = 0; i < js.size(); ++i) sg[js[i]] = got[i];
-    VN_PROF("align.sharpMap");
-    job.sharp = sharpMap(cands(t), ref[0].h, ref[0].w);
-  }
-  if (!hold && job.sky.size()) keepSkies(job, al);
 }
 
 // 조각마다 맞추기: 이웃마다 조각 밀림
@@ -371,9 +252,11 @@ Renderer::Aligned Renderer::alignFront(Job& job, int lo, int hi) {
     job.sky = memo_.sky;
     job.sharp = memo_.sharp;
     al.flows = memo_.flows;
+    job.zoneR = zoneReach(al);
     return al;
   }
   if (s.align == Align::Sky) measureSky(job, al, hold);
+  if (s.align == Align::Sky) job.zoneR = zoneReach(al);
   if (s.align == Align::Local) measureFlows(job, al);
   if (su_.memoAlign) memo_ = AlignMemo{t, lo, hi, memoKey, su_.sky, al.js, al.sg, job.sky, job.sharp, al.flows};
   return al;
@@ -427,12 +310,12 @@ void Renderer::mergeHeldStrips(Job& job, const Aligned& al, int nrows, bool want
   const std::map<int, SkyGround>& sg = al.sg;
   std::vector<Image> held = warpHeld(job, al, nrows);
   if (guardsEdge(s) && sky.size()) {
-    if (auto band = edgeRows(sky)) {
+    if (const auto& bands = edgeRows(sky, job.zoneR); !bands.empty()) {
       VN_PROF("align.edgePick");
-      EdgePick ep = edgePick(
-          ref, sky, sharp, *band, held.size(), [&](size_t k) { return rowsOf(held[k], band->y0, band->y1); },
+      auto ep = edgePicks(
+          ref, sky, sharp, bands, held.size(), [&](size_t k, int y0, int y1) { return rowsOf(held[k], y0, y1); },
           [&](size_t k, Image&) -> const Image& { return heldAt(js[k]).f; }, skyGroundsOf(sg, js));
-      for (size_t k = 0; k < held.size(); ++k) applyEdge(held[k], 0, ep, k);
+      for (size_t k = 0; k < held.size(); ++k) applyEdges(held[k], 0, ep, k);
     }
   }
   RowSource src = [&held](int k, int y0, int y1, bool) { return rowsOf(held[k], y0, y1); };
@@ -491,26 +374,26 @@ void Renderer::mergeLazyStrips(Job& job, const Aligned& al, int nrows, bool want
   const Plane* sharp = job.sharp.size() ? &job.sharp : nullptr;
   RowSource src = [&](int k, int y0, int y1, bool lumaOnly) { return lazyRows(job, al, k, y0, y1, lumaOnly); };
   RowSource still = [&](int k, int y0, int y1, bool lumaOnly) { return lazyStillRows(job, al, k, y0, y1, lumaOnly); };
-  std::optional<EdgePick> eg;
+  std::vector<EdgePick> eg;
   if (guardsEdge(s) && sky.size()) {
-    if (auto band = edgeRows(sky)) {
+    if (const auto& bands = edgeRows(sky, job.zoneR); !bands.empty()) {
       VN_PROF("align.edgePick");
-      eg = edgePick(
-          ref, sky, sharp, *band, js.size(), [&](size_t k) { return src(int(k), band->y0, band->y1); },
+      eg = edgePicks(
+          ref, sky, sharp, bands, js.size(), [&](size_t k, int y0, int y1) { return src(int(k), y0, y1); },
           [&](size_t k, Image& tmp) -> const Image& { return view(js[k], tmp); }, skyGroundsOf(al.sg, js));
     }
   }
   RowSource guarded = [&](int k, int y0, int y1, bool lumaOnly) {
     Image im = src(k, y0, y1, lumaOnly);
-    if (eg && y0 < eg->y1 && y1 > eg->y0) {
+    if (touchesEdges(eg, y0, y1)) {
       gpu::toHost(im);
-      applyEdge(im, y0, *eg, size_t(k));
+      applyEdges(im, y0, eg, size_t(k));
       gpu::forget(im);
     }
     return im;
   };
   VN_PROF("merge(띠, 맞추기 포함)");
-  MergeResult mr = mergeStrips(ref, int(js.size()), eg ? guarded : src, s, al.offsets, nrows, &simCache_,
+  MergeResult mr = mergeStrips(ref, int(js.size()), !eg.empty() ? guarded : src, s, al.offsets, nrows, &simCache_,
                                wantStill ? &still : nullptr, wantStill ? sharp : nullptr);
   job.merged = std::move(mr.out);
   job.scale = std::move(mr.scale);
@@ -656,32 +539,6 @@ void Renderer::warpNeighbors(Job& job, const Aligned& al, bool warpGpu, bool dev
   }
 }
 
-// 통째 길 경계 화소 고르기(옮긴 이웃을 내려 고른 뒤 GPU 사본은 버림)
-void Renderer::pickEdgesWhole(Job& job, const Aligned& al) {
-  const Settings& s = su_.s;
-  const Image& ref = *job.ref;
-  const std::vector<int>& js = al.js;
-  const Plane& sky = job.sky;
-  const Plane* sharp = job.sharp.size() ? &job.sharp : nullptr;
-  const std::map<int, SkyGround>& sg = al.sg;
-  if (guardsEdge(s) && sky.size() && job.owned.size() == job.nb.size()) {
-    if (auto band = edgeRows(sky)) {
-      VN_PROF("align.edgePick");
-      EdgePick ep = edgePick(
-          ref, sky, sharp, *band, job.owned.size(),
-          [&](size_t k) {
-            gpu::toHost(job.owned[k]);
-            return rowsOf(job.owned[k], band->y0, band->y1);
-          },
-          [&](size_t k, Image& tmp) -> const Image& { return view(js[k], tmp); }, skyGroundsOf(sg, js));
-      for (size_t k = 0; k < job.owned.size(); ++k) {
-        applyEdge(job.owned[k], 0, ep, k);
-        gpu::forget(job.owned[k]);
-      }
-    }
-  }
-}
-
 // 통째: 이웃을 옮겨(GPU 면 동시에) job.nb 에 → 경계 화소 고르기 → 겹치기(GPU 섬세하게면 통계·표까지만)
 void Renderer::mergeWhole(Job& job, const Aligned& al, bool wantStill) {
   const Settings& s = su_.s;
@@ -822,6 +679,7 @@ void Renderer::retune(const Settings& s, Plane sky) {
   su_.s = s;
   su_.sky = std::move(sky);
   su_.skyFollow = false;
+  carveSteady();
   skySmall_ = PlaneD();
   fixedSky_ = FixedSky();
   edgeBand_.reset();

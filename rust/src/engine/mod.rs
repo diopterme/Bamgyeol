@@ -341,8 +341,24 @@ pub fn find_sky(frames: &[Option<Image>], mid: usize, h: usize, w: usize) -> Res
 /// 하늘 움직임 숫자 줄 길이(vn_c.h VN_SKY_MOTION_LEN)
 pub const SKY_MOTION_LEN: usize = 32;
 
-/// 하늘 움직임 한 번 재기(설정 sky_hold): frames[mid] 기준 다른 장(원본 차례, 같은 크기)으로. 못 재면 None
-pub fn measure_sky(frames: &[Image], mid: usize, sky: &[f32]) -> Result<Option<Vec<f64>>> {
+/// 제자리 물체를 찾을 장 수(cpp/src/steady.h SD_FRAMES)
+pub const STEADY_FRAMES: usize = 7;
+
+/// 제자리 물체(칠한 하늘 안 전깃줄·전봇대, cpp/src/steady.h): 안 옮긴 STEADY_FRAMES 장 → 장 크기 0/1. 없으면 None
+pub fn steady_objects(frames: &[Image]) -> Result<Option<Vec<u8>>> {
+    let (h, w) = frames.first().ok_or(tr("장이 없습니다", "No frames"))?.dims();
+    if frames.len() != STEADY_FRAMES || frames.iter().any(|im| im.dims() != (h, w)) {
+        return Err(tr("제자리 물체는 같은 크기 7장으로 찾습니다", "Steady objects need 7 frames of the same size").into());
+    }
+    let ptrs: Vec<*const ffi::Opaque> = frames.iter().map(|im| im.0 as *const _).collect();
+    let (mut out, mut any) = (vec![0u8; h * w], 0);
+    check(unsafe { ffi::vn_steady_objects(ptrs.as_ptr(), ptrs.len() as c_int, out.as_mut_ptr(), &mut any) })?;
+    Ok((any != 0).then_some(out))
+}
+
+/// 하늘 움직임 한 번 재기(설정 sky_hold): frames[mid] 기준 다른 장(원본 차례, 같은 크기)으로. 못 재면 None.
+/// steady = 제자리 물체(장 크기, None 이면 장이 7장일 때 엔진이 그 장들로 찾음)
+pub fn measure_sky(frames: &[Image], mid: usize, sky: &[f32], steady: Option<&[u8]>) -> Result<Option<Vec<f64>>> {
     let (h, w) = frames.get(mid).ok_or(tr("가운데 장이 없습니다", "Middle frame is missing"))?.dims();
     if sky.len() != h * w {
         return Err(tr("하늘 지도 크기가 장과 다릅니다", "Sky mask size does not match the frame").into());
@@ -350,10 +366,21 @@ pub fn measure_sky(frames: &[Image], mid: usize, sky: &[f32]) -> Result<Option<V
     if frames.iter().any(|im| im.dims() != (h, w)) {
         return Err(tr("하늘 움직임을 잴 장 크기가 서로 다릅니다", "Frames for measuring sky motion differ in size").into());
     }
+    if steady.is_some_and(|m| m.len() != h * w) {
+        return Err(tr("제자리 물체 지도 크기가 장과 다릅니다", "Steady mask size does not match the frame").into());
+    }
     let ptrs: Vec<*const ffi::Opaque> = frames.iter().map(|im| im.0 as *const _).collect();
     let (mut out, mut found) = (vec![0f64; SKY_MOTION_LEN], 0);
     check(unsafe {
-        ffi::vn_measure_sky(ptrs.as_ptr(), ptrs.len() as c_int, mid as c_int, sky.as_ptr(), out.as_mut_ptr(), &mut found)
+        ffi::vn_measure_sky(
+            ptrs.as_ptr(),
+            ptrs.len() as c_int,
+            mid as c_int,
+            sky.as_ptr(),
+            steady.map_or(ptr::null(), <[u8]>::as_ptr),
+            out.as_mut_ptr(),
+            &mut found,
+        )
     })?;
     Ok((found != 0).then_some(out))
 }

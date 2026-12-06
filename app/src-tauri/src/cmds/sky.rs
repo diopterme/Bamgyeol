@@ -62,7 +62,7 @@ pub fn sky_motion(st: &Ctx, t: usize) -> Res<Value> {
         .into_iter()
         .map(|f| f.ok_or_else(|| vn::lang::tr("장을 못 읽었습니다", "Couldn't read the frame").to_string()))
         .collect::<Result<_, _>>()?;
-    let got = engine::measure_sky(&frames, t - lo, &sky)?;
+    let got = engine::measure_sky(&frames, t - lo, &sky, None)?;
     with_session(st, |s| {
         if s.path != path {
             return Err(vn::lang::tr("그새 다른 원본을 열었습니다", "Another source was opened in the meantime").into());
@@ -86,6 +86,19 @@ pub fn save_sky_motion(st: &App, v: &[f64]) -> Res<String> {
     let file = dir.join(format!("motion_{hash:016x}.json"));
     if !file.is_file() {
         write_bytes(&file, json!({"v": v}).to_string().as_bytes())?;
+    }
+    Ok(file.display().to_string())
+}
+
+/// 제자리 물체(원래 크기 0/1) → 앱 자료 폴더 sky/steady_<값 해시>.npy
+pub fn save_steady(st: &App, (v, h, w): (&[u8], usize, usize)) -> Res<String> {
+    use std::hash::Hash;
+    let dir = st.data.join("sky");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let hash = hash_with(|hs| (h, w, v).hash(hs));
+    let file = dir.join(format!("steady_{hash:016x}.npy"));
+    if !file.is_file() {
+        write_atomic(&file, |p| vn::npy::write(&p.display().to_string(), &[h, w], v))?;
     }
     Ok(file.display().to_string())
 }

@@ -17,6 +17,7 @@ import dust  # noqa: E402
 import gradient  # noqa: E402
 import hotpixel  # noqa: E402
 import starlight  # noqa: E402
+import steady  # noqa: E402
 import flicker  # noqa: E402
 import media_in  # noqa: E402
 import media_out  # noqa: E402
@@ -194,6 +195,7 @@ REPLACE = {
     starlight: [("gain", gain), "enhance"],
     gradient: ["fit_background", "remove_gradient"],
     hotpixel: [("find_hot", find_hot), ("fix_hot", fix_hot)],
+    steady: ["steady_objects"],
     flicker: ["level", "cell_noise", "shrink", "smooth_curve", "global_from_cells", "is_event", "pair_shape_diff", "gain_map",
               ("gains", gains), ("matched_gains", matched_gains)],
 }

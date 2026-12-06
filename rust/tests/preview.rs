@@ -27,8 +27,13 @@ fn frames(c: &Ctx, half: usize) -> Vec<(i32, Image)> {
 
 /// 렌더 결과 SDR 미리보기(장 전체)
 fn rendered(c: &Ctx, s: &Settings) -> Vec<u8> {
+    rendered_with(c, s, None)
+}
+
+/// steady = 제자리 물체(원래 크기 0/1)를 넣은 처리기
+fn rendered_with(c: &Ctx, s: &Settings, steady: Option<&[u8]>) -> Vec<u8> {
     let info = c.src.info();
-    let r = Renderer::new(&RendererSetup {
+    let mut r = Renderer::new(&RendererSetup {
         settings: s,
         transfer: &info.transfer,
         matrix: &info.matrix,
@@ -43,6 +48,9 @@ fn rendered(c: &Ctx, s: &Settings) -> Vec<u8> {
         compact: None,
     })
     .unwrap();
+    if let Some(m) = steady {
+        r.steady(m, info.height, info.width).unwrap();
+    }
     for (k, im) in frames(c, s.reach() as usize) {
         r.add(k, im).unwrap();
     }
@@ -68,16 +76,16 @@ fn sdr(p: Pixels) -> Vec<u8> {
     }
 }
 
-#[test]
-fn preview_matches_render() {
+/// 시험 영상 → (분석, 앞뒤 7장 넣은 미리보기 세션). 샘플이 없으면 None(건너뜀)
+fn open() -> Option<(Ctx, Preview)> {
     if !std::path::Path::new(SAMPLE).is_file() {
         eprintln!("샘플 없음 → 건너뜀");
-        return;
+        return None;
     }
     engine::set_threads(vn::render::cpu_count());
     let src = Source::open(SAMPLE).unwrap();
     let info = src.info().clone();
-    let base = Settings::from_json(&serde_json::json!({})).unwrap(); // 기본: 하늘 맞추기·섬세하게 5장·다듬기
+    let base = Settings::from_json(&serde_json::json!({})).unwrap();
     let (lumas, t, sh, sw) = src.small_lumas(START, COUNT, &|_| Ok(())).unwrap();
     let (g, cells) = engine::flicker_analysis(&lumas, t, sh, sw, &base).unwrap();
     let (gy, gx) = engine::flicker_grid(sh, sw, &base).unwrap();
@@ -101,6 +109,14 @@ fn preview_matches_render() {
     for (k, im) in frames(&c, 7) {
         pv.add(k, im).unwrap();
     }
+    Some((c, pv))
+}
+
+#[test]
+fn preview_matches_render() {
+    let Some((c, mut pv)) = open() else { return };
+    let info = c.src.info().clone();
+    let base = Settings::from_json(&serde_json::json!({})).unwrap(); // 기본: 하늘 맞추기·섬세하게 5장·다듬기
     let (lo, hi) = (START as i32, (START + COUNT) as i32);
     let (fw, fh) = (info.width / DOWN, info.height / DOWN);
     let full = (0, 0, info.width as i32, info.height as i32);
@@ -196,6 +212,43 @@ fn preview_matches_render() {
     println!("노이즈 기록 2배로 고정: 바뀐 점 {n}, 최대 차 {d}");
     assert!(n > 0);
     pv.fix_profiles(None).unwrap();
+}
+
+/// 제자리 물체: 하늘 안 작은 네모들(가짜 전깃줄 자리) → 미리보기 = 렌더(섬세하게·평균 = 둘레 경계 고르기까지)
+#[test]
+fn preview_steady_matches_render() {
+    let Some((c, mut pv)) = open() else { return };
+    let info = c.src.info().clone();
+    let (lo, hi) = (START as i32, (START + COUNT) as i32);
+    let full = (0, 0, info.width as i32, info.height as i32);
+    let steady = fake_steady(&c.sky, info.height, info.width);
+    pv.steady(Some((&steady, info.height, info.width))).unwrap();
+    for js in [serde_json::json!({}), serde_json::json!({"stack": "mean"})] {
+        let st = Settings::from_json(&js).unwrap();
+        let (p, _, _) = pv.region(Some(&st), T as i32, lo, hi, full, DOWN as i32, false).unwrap();
+        let got = sdr(p);
+        let (d, n) = max_diff(&got, &rendered_with(&c, &st, Some(&steady)));
+        println!("제자리 물체 {js} vs 렌더: 최대 차 {d}, 다른 점 {n}");
+        assert_eq!(d, 0);
+        assert_ne!(got, rendered(&c, &st), "제자리 물체가 결과를 바꿈");
+    }
+}
+
+/// 하늘(지도 ≥ 0.9) 안 300화소 간격 12×12 네모
+fn fake_steady(sky: &[f32], h: usize, w: usize) -> Vec<u8> {
+    let mut m = vec![0u8; h * w];
+    for cy in (150..h.saturating_sub(12)).step_by(300) {
+        for cx in (150..w.saturating_sub(12)).step_by(300) {
+            if sky[cy * w + cx] < 0.9 {
+                continue;
+            }
+            for y in cy..cy + 12 {
+                m[y * w + cx..y * w + cx + 12].fill(1);
+            }
+        }
+    }
+    assert!(m.contains(&1), "시험 영상에 하늘이 있어야 함");
+    m
 }
 
 trait CloneSdr {

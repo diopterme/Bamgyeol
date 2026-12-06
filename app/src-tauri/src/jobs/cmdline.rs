@@ -70,13 +70,14 @@ pub(super) fn analysis_key(j: &Job) -> Option<String> {
     Some(format!(
         "{:016x}",
         hash_of(&format!(
-            "{}|{:?}|{:?}|{}|{:?}|{:?}|{}:{exe_t}",
+            "{}|{:?}|{:?}|{}|{:?}|{:?}|{:?}|{}:{exe_t}",
             source_mark(&j.src)?,
             j.start,
             j.count,
             knobs.join(","),
             j.sky,
             j.sky_motion,
+            j.steady,
             m.len()
         ))
     ))
@@ -129,6 +130,7 @@ fn options(j: &Job, lumas: Option<String>) -> Vec<(&'static str, String)> {
         ("--lumas", lumas),
         ("--sky", j.sky.clone()),
         ("--sky-motion", j.sky_motion.clone()),
+        ("--steady", j.steady.clone()),
         ("--noise", j.noise.clone()),
         ("--trails", j.trails.clone()),
         ("--trails-gap", j.trails_gap.map(|g| if g { "1" } else { "0" }.to_string())),

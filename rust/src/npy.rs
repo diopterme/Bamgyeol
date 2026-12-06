@@ -29,6 +29,16 @@ impl Elem for f32 {
         f32::from_le_bytes(b.try_into().unwrap())
     }
 }
+impl Elem for u8 {
+    const DESCR: &'static str = "|u1";
+    const SIZE: usize = 1;
+    fn put(self, out: &mut Vec<u8>) {
+        out.push(self)
+    }
+    fn get(b: &[u8]) -> Self {
+        b[0]
+    }
+}
 impl Elem for half::f16 {
     const DESCR: &'static str = "<f2";
     const SIZE: usize = 2;

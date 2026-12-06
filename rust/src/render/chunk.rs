@@ -16,7 +16,7 @@ use crate::progress::{self};
 use crate::source::{IoKind, Source};
 use serde_json::json;
 
-use super::analyze::{read_sky_motion, SKY_MOTION_FILE};
+use super::analyze::{read_sky_motion, SKY_MOTION_FILE, STEADY_FILE};
 use super::{analysis_dir, io, preview_down};
 
 const OUT_BITS: i32 = 10; // 영상 저장: ProRes 422 HQ 10비트
@@ -352,6 +352,14 @@ fn open_renderer(src: &Source, out: &str, s: &Settings, run: &ChunkRun) -> Resul
     })?;
     if let Some(n) = run.noise {
         renderer.fix_profiles(n)?; // 손으로 잰 노이즈 기록: 영상 전체에 이 값
+    }
+    let steady = format!("{dir}/{STEADY_FILE}");
+    if s.get("align") == "sky" && Path::new(&steady).exists() {
+        let (shape, m) = npy::read::<u8>(&steady)?;
+        if shape != [info.height, info.width] {
+            return Err(tr("제자리 물체 지도 크기가 원본과 다릅니다", "Steady mask size differs from the source").into());
+        }
+        renderer.steady(&m, info.height, info.width)?;
     }
     let held = format!("{dir}/{SKY_MOTION_FILE}");
     if s.get("align") == "sky" && s.flag("sky_hold") && Path::new(&held).exists() {

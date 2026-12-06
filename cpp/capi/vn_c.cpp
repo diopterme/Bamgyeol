@@ -22,6 +22,8 @@
 #include "render.h"
 #include "settings.h"
 #include "skymap.h"
+#include "morph.h"
+#include "steady.h"
 #include "vn_c_impl.h"
 
 using namespace vn;
@@ -476,22 +478,66 @@ int vn_preview_hold_sky(vn_preview* p, const double* v) {
   });
 }
 
-int vn_measure_sky(const vn_image* const* frames, int n, int mid, const float* sky, double* out, int* found) {
+static std::vector<const Plane*> lumasOf(const vn_image* const* frames, int n) {
+  need(frames, vn::tr("장 목록", "frame list"));
+  std::vector<const Plane*> ys;
+  for (int j = 0; j < n; ++j) {
+    need(frames[j], vn::tr("장", "frame"));
+    ys.push_back(&frames[j]->im[0]);
+  }
+  return ys;
+}
+
+static Mask maskOf(const uint8_t* m, int h, int w) {
+  Mask out(h, w);
+  std::copy_n(m, out.size(), out.v.data());
+  return out;
+}
+
+int vn_steady_objects(const vn_image* const* frames, int n, uint8_t* out, int* any) {
   return guard([&] {
-    need(frames, vn::tr("장 목록", "frame list"));
+    need(out, vn::tr("출력", "output"));
+    need(any, vn::tr("있음 표시", "any flag"));
+    Mask m = steadyObjects(lumasOf(frames, n));
+    std::copy(m.v.begin(), m.v.end(), out);
+    *any = vn::any(m);
+  });
+}
+
+int vn_renderer_steady(vn_renderer* r, const uint8_t* m, int h, int w) {
+  return guard([&] {
+    need(r, vn::tr("창 처리기", "renderer"));
+    need(m, vn::tr("제자리 물체", "steady objects"));
+    if (h <= 0 || w <= 0) throw std::invalid_argument(vn::tr("크기가 잘못됐습니다", "Invalid size"));
+    r->r->setSteady(maskOf(m, h, w));
+  });
+}
+
+int vn_preview_steady(vn_preview* p, const uint8_t* m, int h, int w) {
+  return guard([&] {
+    need(p, vn::tr("미리보기", "preview"));
+    if (m && (h <= 0 || w <= 0)) throw std::invalid_argument(vn::tr("크기가 잘못됐습니다", "Invalid size"));
+    p->p->setSteady(m ? maskOf(m, h, w) : Mask());
+  });
+}
+
+int vn_measure_sky(const vn_image* const* frames, int n, int mid, const float* sky, const uint8_t* steady, double* out,
+                   int* found) {
+  return guard([&] {
     need(sky, vn::tr("하늘 지도", "sky mask"));
     need(out, vn::tr("출력", "output"));
     need(found, vn::tr("찾음 표시", "found flags"));
     if (mid < 0 || mid >= n) throw std::invalid_argument(vn::tr("가운데 장이 없습니다", "Missing center frame"));
-    std::vector<const Plane*> ys;
-    for (int j = 0; j < n; ++j) {
-      need(frames[j], vn::tr("장", "frame"));
-      ys.push_back(&frames[j]->im[0]);
-    }
+    std::vector<const Plane*> ys = lumasOf(frames, n);
     const Plane& ref = *ys[mid];
     Plane m(ref.h, ref.w, uninit);
     std::copy_n(sky, m.size(), m.v.data());
-    FixedSky f = measureSky(ys, mid, m);
+    Mask st;
+    if (steady)
+      st = maskOf(steady, ref.h, ref.w);
+    else if (n == SD_FRAMES)
+      st = steadyObjects(ys);
+    FixedSky f = measureSky(ys, mid, m, st.size() ? &st : nullptr);
     std::vector<double> v = packSky(f, ref.w, ref.h);
     std::copy(v.begin(), v.end(), out);
     *found = f.off != 0;

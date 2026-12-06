@@ -60,6 +60,7 @@ pub struct Session {
     sky_undo: Vec<SkyState>,                    // 준비 탭 되돌리기(붓질·다시 찾기 한 번 = 하나, SKY_UNDO 개까지)
     sky_redo: Vec<SkyState>,
     sky_motion: Option<(Vec<f64>, usize)>, // 준비 탭에서 잰 하늘 움직임(설정 sky_hold 일 때 씀)과 잰 장
+    steady: Option<Vec<u8>>,               // 제자리 물체(원래 크기, 렌더 분석과 같은 장으로 찾음) — 작업에도 그대로 넘김
     pushed: Pushed,
     pub fast: usize,         // 빠른 미리보기 배수(4K 이하면 1)
     scale: usize,            // 지금 미리보기 배수(1 = 원래 크기)
@@ -105,6 +106,13 @@ fn down_plane(v: &[f32], h: usize, w: usize, f: usize) -> (Vec<f32>, usize, usiz
     (out, oh, ow)
 }
 
+/// 0/1 지도를 1/f 크기로: 칸 안에 하나라도 있으면 1(줄인 미리보기에서도 물체 둘레를 빼게)
+fn down_mask(m: &[u8], h: usize, w: usize, f: usize) -> (Vec<u8>, usize, usize) {
+    let (oh, ow) = (h / f, w / f);
+    let any = |y: usize, x: usize| (0..f).any(|dy| m[(y * f + dy) * w + x * f..][..f].iter().any(|&v| v != 0));
+    ((0..oh).flat_map(|y| (0..ow).map(move |x| u8::from(any(y, x)))).collect(), oh, ow)
+}
+
 /// 미리보기 세션에 넣는 분석(깜빡임 곱·칸 곱·하늘 지도). 미리보기는 영상 전체 = 조각 하나(start 0), 하늘 지도는 안 옮김
 fn setup<'a>(
     info: &'a media::MediaInfo,
@@ -148,20 +156,32 @@ fn p3_extended_f16(lin: &[f32]) -> Vec<u8> {
     out
 }
 
+/// 열 때 하늘 쪽으로 찾는 것
+struct Opened {
+    sky: Vec<f32>,
+    moves: bool,             // 카메라가 움직임
+    steady: Option<Vec<u8>>, // 제자리 물체(원래 크기)
+}
+
 /// 근처 [a, z) 밝기 훑기와 하늘 지도를 같이 — 둘 다 장 풀기가 대부분. 하늘 지도는 렌더 분석과 같은 처음 자동 칠·같은 계산
-/// (짧은 묶음도 렌더처럼) → (근처, 하늘 지도, 카메라가 움직임)
+/// (짧은 묶음도 렌더처럼) → (근처, 하늘 쪽)
 fn near_and_sky(
     src: &Source,
     (a, z): (usize, usize),
     step: &(dyn Fn(&str, usize, usize) + Sync),
     stop: &(dyn Fn() -> bool + Sync),
-) -> Result<(Near, Vec<f32>, bool)> {
+) -> Result<(Near, Opened)> {
     let n = src.info().frames;
     let gone = || if stop() { Err(vn::lang::tr("그만둠", "Cancelled").to_string()) } else { Ok(()) };
     let mut near = Near::default();
     step("luma", 0, z - a);
     let (near_res, sky_res) = std::thread::scope(|sc| {
-        let sky = sc.spawn(|| vn::render::auto_sky_map_until(src, 0, n, &stop));
+        let sky = sc.spawn(|| -> Result<Opened> {
+            let (sky, moves) = vn::render::auto_sky_map_until(src, 0, n, &stop)?;
+            // 렌더 분석이 고르는 장(원본 3/4 지점) 둘레로 — 미리보기·완성본이 같은 것을 씀
+            let steady = if moves { None } else { vn::render::steady_near(src, 0, n, n * 3 / 4)? };
+            Ok(Opened { sky, moves, steady })
+        });
         let near_res = near.ensure(src, a, z, &|d, all| {
             step("luma", d, all);
             gone()
@@ -172,9 +192,9 @@ fn near_and_sky(
         (near_res, sky.join().unwrap_or_else(|_| Err(vn::lang::tr("하늘 지도 스레드 오류", "Sky mask thread error").into())))
     });
     near_res?;
-    let (sky, moves) = sky_res?;
+    let opened = sky_res?;
     gone()?;
-    Ok((near, sky, moves))
+    Ok((near, opened))
 }
 
 impl Session {
@@ -194,13 +214,14 @@ impl Session {
         }
         let r = s.reach() as usize;
         let (lo, hi) = (t.min(n - 1).saturating_sub(r), (t + r).min(n - 1));
-        let (near, sky, moves) = near_and_sky(&src, near_span(lo, hi, n), step, stop)?;
+        let (near, Opened { sky, moves, steady }) = near_and_sky(&src, near_span(lo, hi, n), step, stop)?;
         let info = src.info();
         let sky = as_half(sky);
         step("flicker", 0, 0);
         let mut fl = Flicker::empty(n, near.dims, s)?;
         fl.fill(&near, s, lo, hi)?;
-        let preview = Preview::new(&setup(info, &fl.g, &fl.cells, fl.cells_n(), Some((&sky, info.height, info.width))))?;
+        let mut preview = Preview::new(&setup(info, &fl.g, &fl.cells, fl.cells_n(), Some((&sky, info.height, info.width))))?;
+        preview.steady(steady.as_deref().map(|m| (m, info.height, info.width)))?; // 처음은 원래 크기(scale 1)
         let pushed = fl.key();
         let fast = fast_scale(info.width, info.height);
         Ok(Session {
@@ -218,6 +239,7 @@ impl Session {
             sky_undo: Vec::new(),
             sky_redo: Vec::new(),
             sky_motion: None,
+            steady,
             pushed,
             fast,
             scale: 1,
@@ -371,6 +393,8 @@ impl Session {
             v => v.map(|v| (v, info.height, info.width)),
         };
         self.preview.set_analysis(&setup(info, &g, &cells, cn, sky))?;
+        let steady = self.steady.as_deref().map(|m| down_mask(m, info.height, info.width, self.scale));
+        self.preview.steady(steady.as_ref().map(|(m, h, w)| (&m[..], *h, *w)))?;
         self.pushed = key;
         Ok(())
     }

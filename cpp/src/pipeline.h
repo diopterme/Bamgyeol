@@ -57,8 +57,8 @@ void stepSkies(const Plane& refY, const std::vector<StarCand>& refC,
                bool follow, std::vector<SkyGround>& sg, FixedSky* fixed = nullptr);
 // 하늘 움직임 한 번 재기(설정 sky_hold): ys[mid] 기준 다른 장을 렌더처럼 맞춰(하늘·땅 → 디딤돌)
 // 옮긴 가장 먼 이웃 모델. 못 재면(별이 모자람·카메라가 움직임·디딤돌이 못 믿음) off = 0. w = 잰 장 폭(sky 크기와 같아야
-// 함)
-FixedSky measureSky(const std::vector<const Plane*>& ys, int mid, const Plane& sky);
+// 함). steady = 제자리 물체(steady.h, 있으면 하늘 지도에서 빼고 잼)
+FixedSky measureSky(const std::vector<const Plane*>& ys, int mid, const Plane& sky, const Mask* steady = nullptr);
 // 잰 움직임(폭 fw 장에서 off 장 간격)을 폭 w 장의 gap 장 간격 하늘 변환으로(미리보기는 줄인 장이라 크기를 맞춤)
 SkyModel heldSky(const FixedSky& f, int fw, int w, int gap);
 // 잰 움직임을 숫자 줄로(파일·화면 사이): [kind, off, fw, fh, m 6, cx 10, cy 10, 모델 h, 모델 w]

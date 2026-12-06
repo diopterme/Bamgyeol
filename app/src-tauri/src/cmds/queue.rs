@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use serde_json::{json, Value};
 use vn::engine;
 
-use super::sky::{save_sky, save_sky_motion};
+use super::sky::{save_sky, save_sky_motion, save_steady};
 use crate::jobs::Job;
 use crate::util::lock;
 use crate::{Ctx, Res};
@@ -26,6 +26,14 @@ pub fn job_add(st: &Ctx, mut job: Job) -> Res<u64> {
         lock(&st.session).as_ref().filter(|s| s.path == job.src).and_then(|s| s.sky_edit().map(|(v, h, w)| (v.to_vec(), h, w)));
     if let Some((v, h, w)) = edit {
         job.sky = Some(save_sky(st, (&v, h, w))?);
+    }
+    // 미리보기가 쓴 제자리 물체를 완성본도 그대로(분석이 다른 장으로 다시 찾지 않게)
+    let steady = lock(&st.session).as_ref().filter(|s| s.path == job.src).and_then(|s| {
+        let i = s.src.info();
+        s.steady_full().map(|m| (m.to_vec(), i.height, i.width))
+    });
+    if let Some((m, h, w)) = steady {
+        job.steady = Some(save_steady(st, (&m, h, w))?);
     }
     let held = job.settings.get("sky_hold").and_then(Value::as_bool) == Some(true);
     let motion =

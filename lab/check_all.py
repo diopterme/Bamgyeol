@@ -15,6 +15,7 @@ import skymap
 import stack
 import starlight
 import stars as stars_mod
+import steady
 from colorio import convert_gamut, from_nits, to_nits
 from denoise import denoise_ycc
 from dust import remove_dust
@@ -185,6 +186,51 @@ def moving_scene(n=5, sigma=0.02):
         truths.append(f)
         frames.append(f + sigma * RNG.standard_normal(f.shape).astype(np.float32))
     return frames, truths, clean
+
+
+def check_steady():
+    """제자리 물체: 안 옮긴 7장에서 별은 움직여 사라지고 하늘 안 전깃줄(가는 비스듬한 줄)만 남음.
+    뺀 하늘은 물체 자리 0, 경계 고르기 구역은 뺀 곳 둘레 하늘(석평리 전봇대 옆 별 꼬리, 2026-12-06)."""
+    rng = np.random.default_rng(21)
+    h, w, shift = 300, 500, 3
+    base = np.full((h, w + 7 * shift + 20), 0.1, np.float32)
+    base[rng.integers(5, h - 5, 400), rng.integers(5, base.shape[1] - 5, 400)] += rng.uniform(0.3, 1.0, 400)
+    base = ndimage.gaussian_filter(base, 1.0)
+    yy, xx = np.mgrid[:h, :w]
+    wire = np.abs(yy - (40 + 0.3 * xx)) < 1.2
+    ys = []
+    for k in range(steady.STEADY_FRAMES):
+        f = base[:, k * shift:k * shift + w].copy()
+        f[wire] = 0.02
+        ys.append(f + 0.01 * rng.standard_normal((h, w)).astype(np.float32))
+    m = steady.steady_objects(ys)
+    assert m[wire].mean() > 0.95, m[wire].mean()
+    far = ~ndimage.binary_dilation(wire, iterations=6)
+    assert m[far].mean() < 0.002, m[far].mean()
+    sky = np.ones((h, w), np.float32)
+    sky[200:] = 0
+    carved, cut = steady.carve(sky, m)
+    assert (carved[m] == 0).all() and (carved[~m] == sky[~m]).all() and (cut == (m & (sky >= 0.5))).all()
+    r = steady.reach([lambda p: p + [2.5, 0.0], None], cut)
+    assert r == 3 + steady.STEADY_PAD
+    z = steady.zone(cut, carved, r)
+    away = ~ndimage.binary_dilation(wire, iterations=16)   # 줄 결 둘레(흐린 것을 빼 생긴 테) + 둘레 + 구역 폭
+    assert z[cut].all() and not z[200:].any() and not z[away].any() and z[~away & (yy < 150)].mean() > 0.5
+    # 하늘 띠 밖 작은 물체 하나 = 네모 하나, 노이즈는 넓힌 둘레에서(작은 네모만으로는 밝기 구간마다 화소가 모자라 멈췄음)
+    dot = np.zeros((h, w), bool)
+    dot[60:64, 300:304] = True
+    bands = pipeline.edge_bands(np.ones((h, w), np.float32), dot)
+    assert len(bands) == 1 and bands[0][5] and bands[0][:4] == (59, 65, 299, 305), bands[0][:4]
+    assert pipeline.noise_rect(bands[0], h, w) == (0, 256, 174, 430)
+    rgb = [np.repeat(f[..., None], 3, 2) for f in ys]
+    models = [(lambda p: p + [shift, 0.0], None), (lambda p: p - [shift, 0.0], None)]
+    nb = [rgb[2], rgb[4]]
+    out = pipeline.edge_pick(rgb[3], nb, models, np.ones((h, w), np.float32), None, nb, dot)
+    moved = np.zeros((h, w), bool)
+    for o, n in zip(out, nb):
+        moved |= (o != n).any(axis=2)
+    assert not (moved & ~ndimage.binary_dilation(dot, iterations=1)).any()
+    print("제자리 물체: 전깃줄 찾음, 별 안 뺌, 뺀 하늘·고르기 구역·작은 물체 네모 OK")
 
 
 def check_stack():
@@ -425,6 +471,7 @@ if __name__ == "__main__":
     check_keep_sky()
     check_sparse_sky()
     check_sky_map()
+    check_steady()
     check_stack()
     check_dust()
     check_flicker_allow()

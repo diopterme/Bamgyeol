@@ -141,6 +141,14 @@ impl Renderer {
         }
         check(unsafe { ffi::vn_renderer_hold_sky(self.0, v.as_ptr()) })
     }
+
+    /// 제자리 물체(steady_objects 값, h×w = 하늘 지도 크기): 하늘 지도에서 빼고 둘레는 경계처럼 고름. 장을 넣기 전에
+    pub fn steady(&mut self, m: &[u8], h: usize, w: usize) -> Result<()> {
+        if m.len() != h * w {
+            return Err(tr("제자리 물체 지도 크기가 다릅니다", "Steady mask size does not match").into());
+        }
+        check(unsafe { ffi::vn_renderer_steady(self.0, m.as_ptr(), h as c_int, w as c_int) })
+    }
 }
 
 impl Drop for Renderer {

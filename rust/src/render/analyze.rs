@@ -63,6 +63,7 @@ pub struct AnalyzeFiles {
     pub lumas_out: Option<String>,  // 원본 전체를 훑었으면 밝기를 여기에
     pub sky: Option<String>,        // 손으로 고친 하늘 본(격자 .npy)
     pub sky_motion: Option<String>, // 잰 하늘 움직임(.json, 설정 sky_hold 일 때)
+    pub steady: Option<String>,     // 앱이 찾은 제자리 물체(.npy, 원래 크기 0/1 — 미리보기와 같은 것)
 }
 
 /// sky_frame = None 이면 처음 자동 칠(auto_sky_map_until)
@@ -193,11 +194,83 @@ fn write_sky(
     // 파이썬 판과 같게 반정밀도로 보관(조각은 이것을 다시 실수로 씀)
     let half: Vec<half::f16> = sky.iter().map(|&v| half::f16::from_f32(v)).collect();
     npy::write(&format!("{dir}/sky.npy"), &[info.height, info.width], &half)?;
+    // 하늘 움직임 첫 기준 장(hold_sky_motion 처음 고르는 장) 둘레 7장으로 제자리 물체를 찾고, 그 장들은 하늘 움직임
+    // 재기에 다시 씀
+    let r0 = sky_frame.unwrap_or(info.frames * 3 / 4).clamp(start, start + t - 1);
+    let near = if moves { None } else { read_near(src, start, t, r0)? };
+    let steady = match files.steady.as_deref() {
+        _ if moves => None,
+        Some(p) => given_steady(p, info)?,
+        None => near.as_ref().map(|(_, f)| engine::steady_objects(f)).transpose()?.flatten(),
+    };
+    write_steady(dir, steady.as_deref(), &sky, info)?;
     if s.flag("sky_hold") {
         let sky: Vec<f32> = half.iter().map(|v| v.to_f32()).collect();
-        hold_sky_motion(src, dir, start, t, sky_frame, &sky, files.sky_motion.as_deref())?;
+        let held = Held { sky: &sky, steady: steady.as_deref(), near };
+        hold_sky_motion(src, dir, start, t, sky_frame, &held, files.sky_motion.as_deref())?;
     }
     Ok(moves)
+}
+
+/// r 둘레 이어진 STEADY_FRAMES 장(앞 장 번호, 장들). 장이 모자라면 None
+fn read_near(src: &Source, start: usize, t: usize, r: usize) -> Result<Option<(usize, Vec<Image>)>> {
+    let n = engine::STEADY_FRAMES;
+    if t < n {
+        return Ok(None);
+    }
+    let lo = r.saturating_sub(n / 2).clamp(start, start + t - n);
+    Ok(Some((lo, read_frames(src, lo, lo + n)?)))
+}
+
+fn read_frames(src: &Source, lo: usize, hi: usize) -> Result<Vec<Image>> {
+    src.images(lo, hi - lo, &|_| true)?
+        .into_iter()
+        .map(|f| f.ok_or_else(|| tr("장을 못 읽음", "Could not read frame").to_string()))
+        .collect::<Result<_>>()
+}
+
+/// 제자리 물체: 장 r 둘레 이어진 7장(start..start+t 안)으로 찾음. 장이 모자라거나 없으면 None — 분석과 앱(미리보기)이
+/// 같은 장으로 찾게 r 은 분석의 하늘 움직임 첫 기준 장(sky_frame 또는 원본 3/4 지점)
+pub fn steady_near(src: &Source, start: usize, t: usize, r: usize) -> Result<Option<Vec<u8>>> {
+    match read_near(src, start, t, r)? {
+        Some((_, f)) => engine::steady_objects(&f),
+        None => Ok(None),
+    }
+}
+
+/// 앱이 넘긴 제자리 물체(.npy u8, 원래 크기). 크기가 다르면 오류, 다 0 이면 None
+fn given_steady(path: &str, info: &MediaInfo) -> Result<Option<Vec<u8>>> {
+    let (shape, m) = npy::read::<u8>(path)?;
+    if shape != [info.height, info.width] {
+        return Err(tr("제자리 물체 지도 크기가 원본과 다릅니다", "Steady mask size differs from the source").into());
+    }
+    Ok(m.iter().any(|&v| v != 0).then_some(m))
+}
+
+/// 제자리 물체를 steady.npy(0/1)로. 없으면 파일 없음 — 옛 분석 것도 지움
+fn write_steady(dir: &str, m: Option<&[u8]>, sky: &[f32], info: &MediaInfo) -> Result<()> {
+    let path = format!("{dir}/{STEADY_FILE}");
+    let _ = std::fs::remove_file(&path);
+    let Some(m) = m else { return Ok(()) };
+    npy::write(&path, &[info.height, info.width], m)?;
+    let in_sky = sky.iter().filter(|&&v| v >= 0.5).count().max(1);
+    let cut = m.iter().zip(sky).filter(|(&v, &k)| v != 0 && k >= 0.5).count();
+    println!(
+        "{}",
+        crate::t!(
+            "analyze: 하늘 안 제자리 물체(전깃줄 등) 하늘의 {:.2}% 뺌",
+            "analyze: steady objects (wires etc.) removed {:.2}% of the sky",
+            100.0 * cut as f64 / in_sky as f64
+        )
+    );
+    Ok(())
+}
+
+/// 하늘 움직임 재기 재료: 하늘 지도·제자리 물체·이미 읽은 장(앞 장 번호, 장들)
+struct Held<'a> {
+    sky: &'a [f32],
+    steady: Option<&'a [u8]>,
+    near: Option<(usize, Vec<Image>)>,
 }
 
 /// 하늘 움직임 한 번 재서 고정(sky_hold): 앱이 잰 값(--sky-motion)이 있으면 그것, 없으면 하늘 지도 기준 장 근처에서 잼
@@ -208,30 +281,21 @@ fn hold_sky_motion(
     start: usize,
     t: usize,
     sky_frame: Option<usize>,
-    sky: &[f32],
+    held: &Held,
     measured: Option<&str>,
 ) -> Result<()> {
     let path = format!("{dir}/{SKY_MOTION_FILE}");
+    let write = |v: &[f64]| io(std::fs::write(&path, json!({"v": v}).to_string()), tr("하늘 움직임 기록", "Sky motion record"));
     if let Some(p) = measured {
-        let v = read_sky_motion(p)?;
-        io(std::fs::write(&path, json!({"v": v}).to_string()), tr("하늘 움직임 기록", "Sky motion record"))?;
+        write(&read_sky_motion(p)?)?;
         println!("{}", tr("analyze: 앱에서 잰 하늘 움직임 씀", "analyze: using sky motion measured in the app"));
         return Ok(());
     }
     let n = src.info().frames;
     let picks = sky_frame.into_iter().chain([n * 3 / 4, n / 4, n / 2]);
     for r in picks.map(|p| p.clamp(start, start + t - 1)) {
-        let (lo, hi) = (r.saturating_sub(HOLD_REACH).max(start), (r + HOLD_REACH + 1).min(start + t));
-        if hi - lo < 2 {
-            continue;
-        }
-        let frames: Vec<Image> = src
-            .images(lo, hi - lo, &|_| true)?
-            .into_iter()
-            .map(|f| f.ok_or_else(|| tr("장을 못 읽음", "Could not read frame").to_string()))
-            .collect::<Result<_>>()?;
-        if let Some(v) = engine::measure_sky(&frames, r - lo, sky)? {
-            io(std::fs::write(&path, json!({"v": v}).to_string()), tr("하늘 움직임 기록", "Sky motion record"))?;
+        if let Some(v) = measure_at(src, start, t, r, held)? {
+            write(&v)?;
             println!(
                 "{}",
                 crate::t!(
@@ -252,7 +316,25 @@ fn hold_sky_motion(
     Ok(())
 }
 
+/// 장 r 앞뒤 HOLD_REACH 장(start..start+t 안)으로 하늘 움직임 재기. 이미 읽은 장(held.near)이 덮으면 다시 안 읽음
+fn measure_at(src: &Source, start: usize, t: usize, r: usize, held: &Held) -> Result<Option<Vec<f64>>> {
+    let (lo, hi) = (r.saturating_sub(HOLD_REACH).max(start), (r + HOLD_REACH + 1).min(start + t));
+    if hi - lo < 2 {
+        return Ok(None);
+    }
+    let read;
+    let frames: &[Image] = match &held.near {
+        Some((l, f)) if *l <= lo && hi <= l + f.len() => &f[lo - l..hi - l],
+        _ => {
+            read = read_frames(src, lo, hi)?;
+            &read
+        }
+    };
+    engine::measure_sky(frames, r - lo, held.sky, held.steady)
+}
+
 pub(super) const SKY_MOTION_FILE: &str = "sky_motion.json";
+pub(super) const STEADY_FILE: &str = "steady.npy";
 const HOLD_REACH: usize = 3; // 하늘 움직임 재기: 기준 장 앞뒤 이만큼(멀리 잰 값일수록 정확, 기본 창 ±3 과 같게)
 
 /// 하늘 움직임 파일({"v": [숫자 SKY_MOTION_LEN 개]})

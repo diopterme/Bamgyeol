@@ -211,9 +211,13 @@ extern "C" {
         n: c_int,
         mid: c_int,
         sky: *const f32,
+        steady: *const u8,
         out: *mut c_double,
         found: *mut c_int,
     ) -> c_int;
+    pub fn vn_steady_objects(frames: *const *const Opaque, n: c_int, out: *mut u8, any: *mut c_int) -> c_int;
+    pub fn vn_renderer_steady(r: *mut Opaque, m: *const u8, h: c_int, w: c_int) -> c_int;
+    pub fn vn_preview_steady(p: *mut Opaque, m: *const u8, h: c_int, w: c_int) -> c_int;
     pub fn vn_raw_size(path: *const c_char, h: *mut c_int, w: *mut c_int) -> c_int;
     pub fn vn_raw_image(path: *const c_char, small: c_int) -> *mut Opaque;
     pub fn vn_jxl_available() -> c_int;

@@ -174,6 +174,15 @@ impl Preview {
         }
         check(unsafe { ffi::vn_preview_hold_sky(self.0, v.map_or(ptr::null(), |v| v.as_ptr())) })
     }
+
+    /// 제자리 물체(넣는 장 크기, None = 없음) — 렌더(Renderer::steady)와 같은 값이면 같은 결과
+    pub fn steady(&mut self, m: Option<(&[u8], usize, usize)>) -> Result<()> {
+        if m.is_some_and(|(v, h, w)| v.len() != h * w) {
+            return Err(tr("제자리 물체 지도 크기가 다릅니다", "Steady mask size does not match").into());
+        }
+        let (p, h, w) = m.map_or((ptr::null(), 0, 0), |(v, h, w)| (v.as_ptr(), h, w));
+        check(unsafe { ffi::vn_preview_steady(self.0, p, h as c_int, w as c_int) })
+    }
 }
 
 impl Drop for Preview {

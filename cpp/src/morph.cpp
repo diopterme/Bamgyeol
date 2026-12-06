@@ -45,7 +45,8 @@ bool any(const Mask& m) {
   return std::any_of(m.v.begin(), m.v.end(), [](unsigned char v) { return v; });
 }
 
-std::vector<int> label4(const Mask& m) {
+// 덩어리 번호(0 = 바탕, 1.. 차례): eight = 대각선도 이음
+static std::vector<int> labelOf(const Mask& m, bool eight) {
   std::vector<int> lab(m.size(), 0);
   std::vector<int> stack;
   int next = 0;
@@ -57,19 +58,24 @@ std::vector<int> label4(const Mask& m) {
       int i = stack.back();
       stack.pop_back();
       int y = i / m.w, x = i % m.w;
-      const int nb[4][2] = {{y - 1, x}, {y + 1, x}, {y, x - 1}, {y, x + 1}};
-      for (auto& q : nb) {
-        if (q[0] < 0 || q[0] >= m.h || q[1] < 0 || q[1] >= m.w) continue;
-        size_t j = size_t(q[0]) * m.w + q[1];
-        if (m.v[j] && !lab[j]) {
-          lab[j] = next;
-          stack.push_back(int(j));
+      for (int dy = -1; dy <= 1; ++dy)
+        for (int dx = -1; dx <= 1; ++dx) {
+          if ((!dy && !dx) || (!eight && dy && dx)) continue;
+          int qy = y + dy, qx = x + dx;
+          if (qy < 0 || qy >= m.h || qx < 0 || qx >= m.w) continue;
+          size_t j = size_t(qy) * m.w + qx;
+          if (m.v[j] && !lab[j]) {
+            lab[j] = next;
+            stack.push_back(int(j));
+          }
         }
-      }
     }
   }
   return lab;
 }
+
+std::vector<int> label4(const Mask& m) { return labelOf(m, false); }
+std::vector<int> label8(const Mask& m) { return labelOf(m, true); }
 
 template <class F>
 static Plane ring(const Plane& p, F reduce) {

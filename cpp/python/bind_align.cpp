@@ -2,6 +2,7 @@
 
 #include "bind_common.h"
 #include "preview.h"
+#include "steady.h"
 
 namespace vn::bind {
 
@@ -108,6 +109,17 @@ py::array_t<bool> toMaskArr(const Mask& mk) {
   return a;
 }
 
+// 제자리 물체(steady.h): 안 옮긴 7장 밝기 → 0/1 지도
+void bindSteady(py::module_& m) {
+  m.def("steady_objects", [](const py::list& ys) {
+    std::vector<Plane> p;
+    for (auto o : ys) p.push_back(toPlane(o.cast<ArrF>()));
+    std::vector<const Plane*> q;
+    for (const Plane& x : p) q.push_back(&x);
+    return toMaskArr(steadyObjects(q));
+  });
+}
+
 // 잡티·어두운 점
 void bindDust(py::module_& m) {
   m.def("find_lines", [](const ArrD& z) { return toMaskArr(findLines(toPlaneD(z))); });
@@ -198,6 +210,7 @@ void bindStarlight(py::module_& m) {
 void bindExtras(py::module_& m) {
   bindDust(m);
   bindStarlight(m);
+  bindSteady(m);
 }
 
 } // namespace vn::bind

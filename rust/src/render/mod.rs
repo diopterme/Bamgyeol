@@ -14,7 +14,7 @@ use crate::io;
 use crate::media::MediaInfo;
 
 pub use all::{run_all, save_cfg, user_threads, AllOpts};
-pub use analyze::{analyze, read_sky_motion, AnalyzeFiles};
+pub use analyze::{analyze, read_sky_motion, steady_near, AnalyzeFiles};
 pub use chunk::{chunk, ChunkRun};
 pub use plan::{cpu_count, plan_memory, plan_strips, MemPlan, PlanInput};
 pub use sky::{auto_sky_map_until, sky_edit_step, sky_grow, sky_map, sky_map_until, sky_shrink};

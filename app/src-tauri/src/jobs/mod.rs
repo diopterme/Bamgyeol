@@ -61,6 +61,8 @@ pub struct Job {
     #[serde(default)]
     pub sky_motion: Option<String>, // 준비 탭에서 잰 하늘 움직임(vn-render --sky-motion, 설정 sky_hold)
     #[serde(default)]
+    pub steady: Option<String>, // 미리보기가 쓴 제자리 물체(vn-render --steady) — 완성본도 같은 것
+    #[serde(default)]
     pub trails: Option<String>, // 별 궤적: "all" / 최근 N장 "N"(None = 노이즈 지우기만)
     #[serde(default)]
     pub trails_gap: Option<bool>, // 사진 별 궤적: 사진 사이 끊긴 점선 이어 주기(None = vn-render 기본 = 이어 줌)
