@@ -188,12 +188,13 @@ Image alignRows(const Image& img, int fullH, int srcOff, const SkyModel& t, cons
                 const Plane* sharp, bool lumaOnly) {
   VN_PROF("gpu.alignRows");
   CallScope cs("alignRows");
-  if (t.kind == SkyModel::None) throw std::logic_error("GPU 옮기기: 변환 없음");
+  if (t.kind == SkyModel::None) throw std::logic_error(vn::tr("GPU 옮기기: 변환 없음", "GPU warp: no transform"));
   int w = img[0].w, rows = r1 - r0;
   auto pr = host::warpParams<WarpParams>(w, fullH, srcOff, img[0].h, r0, rows, mask.w, t, ground, sharp, lumaOnly);
   const int nc = pr.nc;
   if (lumaOnly && refCells && refCells->size())
-    throw std::logic_error("GPU 옮기기: 밝기만 옮길 땐 밝기 칸 맞추기 안 함");
+    throw std::logic_error(vn::tr("GPU 옮기기: 밝기만 옮길 땐 밝기 칸 맞추기 안 함",
+                                  "GPU warp: no brightness cell matching when warping brightness only"));
   Image out;
   DBuf in[3], o[3];
   size_t ob = size_t(rows) * w * sizeof(float);
@@ -209,7 +210,9 @@ Image alignRows(const Image& img, int fullH, int srcOff, const SkyModel& t, cons
   alignRowsK<<<grid2(w, rows, PX), PX, 0, stream()>>>(in[0].f(), s1, s2, mb.f(), o[0].f(), o[nc == 3 ? 1 : 0].f(),
                                                       o[nc == 3 ? 2 : 0].f(), sharp ? sb.f() : mb.f(), pr);
   if (refCells && refCells->size()) {
-    if (r0 != 0 || rows != fullH) throw std::logic_error("GPU 옮기기: 밝기 칸 맞추기는 통째만");
+    if (r0 != 0 || rows != fullH)
+      throw std::logic_error(vn::tr("GPU 옮기기: 밝기 칸 맞추기는 통째만",
+                                    "GPU warp: brightness cell matching only works on whole frames"));
     lightOnGpu(o, rows, w, *refCells, cell);
   }
   for (int c = 0; c < nc; ++c) emit(out[c], o[c]);
@@ -484,7 +487,9 @@ bool flowWarpRows(const Image& img, int fullH, int srcOff, const BlockFlow& f, i
   flowWarpK<<<grid2(w, rows, PX), PX, 0, stream()>>>(in[0].f(), in[1].f(), in[2].f(), bx.f(), by.f(), o[0].f(),
                                                      o[1].f(), o[2].f(), pr);
   if (refCells && refCells->size()) {
-    if (r0 != 0 || rows != fullH) throw std::logic_error("GPU 조각마다 옮기기: 밝기 칸 맞추기는 통째만");
+    if (r0 != 0 || rows != fullH)
+      throw std::logic_error(vn::tr("GPU 조각마다 옮기기: 밝기 칸 맞추기는 통째만",
+                                    "GPU per-block warp: brightness cell matching only works on whole frames"));
     lightOnGpu(o, rows, w, *refCells, cell);
   }
   for (int c = 0; c < 3; ++c) emit(out[c], o[c]);

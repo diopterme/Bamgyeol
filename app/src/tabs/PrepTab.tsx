@@ -13,6 +13,7 @@ import { NoiseCard, addBox, drawBoxes } from "../NoiseCard";
 import { forPreview, val } from "../knobdefs";
 import { SkyStep, ToolBar, toolHint, usePrepTools } from "../skybrush";
 import { minutesLeft } from "../util";
+import { t } from "../i18n";
 
 const rgb = (c: readonly number[]) => `rgb(${c.join(",")})`;
 
@@ -23,13 +24,13 @@ function Legend({ ov, hide }: { ov: Ov; hide: boolean }) {
       <div className="ovlg">
         <span>
           <i style={{ background: rgb(SKY_RGB) }} />
-          하늘
+          {t("하늘", "Sky")}
         </span>
         <span>
           <i className="ln" />
-          경계
+          {t("경계", "Edge")}
         </span>
-        <span className="sub">O 누르는 동안 숨김</span>
+        <span className="sub">{t("O 누르는 동안 숨김", "Hidden while O is held")}</span>
       </div>
     );
   if (ov === "noise")
@@ -37,11 +38,11 @@ function Legend({ ov, hide }: { ov: Ov; hide: boolean }) {
       <div className="ovlg">
         <span>
           <i style={{ background: rgb(SPOT_RGB) }} />
-          자동으로 재는 곳
+          {t("자동으로 재는 곳", "Auto sample areas")}
         </span>
         <span>
           <i style={{ border: "2px solid var(--now)" }} />
-          직접 잰 곳
+          {t("직접 잰 곳", "Your sample areas")}
         </span>
       </div>
     );
@@ -50,24 +51,24 @@ function Legend({ ov, hide }: { ov: Ov; hide: boolean }) {
       <div className="ovlg">
         <span>
           <i style={{ background: rgb(FLK_UP_RGB) }} />
-          밝게 고침
+          {t("밝게 고침", "Brightened")}
         </span>
         <span>
           <i style={{ background: rgb(FLK_DOWN_RGB) }} />
-          어둡게 고침
+          {t("어둡게 고침", "Darkened")}
         </span>
-        <span className="sub">숫자는 고친 양</span>
+        <span className="sub">{t("숫자는 고친 양", "Numbers show the amount")}</span>
       </div>
     );
   return null;
 }
 
 /** 그림 위 줄: 겹쳐 보기 고르기 + 지금 장 */
-function OverlayBar({ ov, setOv, skyOk, t, frames }: { ov: Ov; setOv: (o: Ov) => void; skyOk: boolean; t: number; frames: number }) {
+function OverlayBar({ ov, setOv, skyOk, t: at, frames }: { ov: Ov; setOv: (o: Ov) => void; skyOk: boolean; t: number; frames: number }) {
   return (
     <div className="row">
       <span className="sub" style={{ fontWeight: 700 }}>
-        겹쳐 보기
+        {t("겹쳐 보기", "Overlay")}
       </span>
       <div className="seg">
         {OVS.map(([id, name]) => (
@@ -77,9 +78,7 @@ function OverlayBar({ ov, setOv, skyOk, t, frames }: { ov: Ov; setOv: (o: Ov) =>
         ))}
       </div>
       <span className="sp" />
-      <span className="sub">
-        {t + 1} / {frames}번 장
-      </span>
+      <span className="sub">{t(`${at + 1} / ${frames}번 장`, `Frame ${at + 1} / ${frames}`)}</span>
     </div>
   );
 }
@@ -105,7 +104,14 @@ function PrepSide({ c, b, skyAlign, ov, setOv }: Side) {
   return (
     <div className="card" style={{ overflowY: "auto" }}>
       <AlignKnobs S={c.A} D={c.D} set={c.setA} lumaAuto={c.lumaAuto} />
-      {skyAlign && c.flk!.moves && <div className="warnline">카메라가 움직이는 원본이에요. 별 정렬은 카메라가 가만있을 때만 맞아요. 움직임 정렬을 쓰세요.</div>}
+      {skyAlign && c.flk!.moves && (
+        <div className="warnline">
+          {t(
+            "카메라가 움직이는 원본이에요. 별 정렬은 카메라가 가만있을 때만 맞아요. 움직임 정렬을 쓰세요.",
+            "The camera moves in this source. Star align only works with a still camera. Use Motion align.",
+          )}
+        </div>
+      )}
       <SkyStep c={c} b={b} />
       <div className="step">
         <NoiseCard
@@ -117,7 +123,9 @@ function PrepSide({ c, b, skyAlign, ov, setOv }: Side) {
           showing={ov === "noise"}
           title={ib => (
             <h4>
-              <b className="no">{skyAlign ? 3 : 2}</b>노이즈 크기 재기{ib}
+              <b className="no">{skyAlign ? 3 : 2}</b>
+              {t("노이즈 크기 재기", "Measure noise")}
+              {ib}
             </h4>
           )}
         />
@@ -150,7 +158,7 @@ export const PrepTab = memo(function PrepTab({ c }: { c: Ctx }) {
             iw={info.width}
             ih={info.height}
             t={c.t}
-            panes={{ kind: "single", left: "orig", labels: ["원본"] }}
+            panes={{ kind: "single", left: "orig", labels: [t("원본", "Source")] }}
             A={null}
             view={view}
             setView={setView}
@@ -174,9 +182,9 @@ export const PrepTab = memo(function PrepTab({ c }: { c: Ctx }) {
 
 const FLK_INFO = (
   <>
-    <div>장마다 밝기를 재서 출렁임을 맞춰요.</div>
-    <div>미리 재 두면 완성본을 만들 때 다시 재지 않아요.</div>
-    <div className="sub">세기는 섞기 탭의 '깜빡임' 서랍에서 정해요.</div>
+    <div>{t("장마다 밝기를 재서 출렁임을 맞춰요.", "Measures each frame's brightness and evens out the swings.")}</div>
+    <div>{t("미리 재 두면 완성본을 만들 때 다시 재지 않아요.", "If you measure ahead, it isn't measured again when making the final output.")}</div>
+    <div className="sub">{t("세기는 섞기 탭의 '깜빡임' 서랍에서 정해요.", "Set the strength in the 'Flicker' drawer on the Blend tab.")}</div>
   </>
 );
 
@@ -197,7 +205,7 @@ function GraphResize({ h, setH }: { h: number; setH: (h: number) => void }) {
   return (
     <div
       className="rsz"
-      title="끌어서 높이 바꾸기"
+      title={t("끌어서 높이 바꾸기", "Drag to resize")}
       onPointerDown={e => {
         e.currentTarget.setPointerCapture(e.pointerId);
         rs.current = { y: e.clientY, h };
@@ -221,7 +229,8 @@ function FlickerStatus({ c, flk, info }: { c: Ctx; flk: FlickerData; info: Info 
     const fixed = flk.means.map((m, i) => m * (flk.g[i] ?? 1));
     return (
       <span className="sub">
-        장 사이 밝기 차이: 원본 {jump(flk.means)}% → 맞춘 뒤 <b style={{ color: "var(--now)" }}>{jump(fixed)}%</b>
+        {t("장 사이 밝기 차이: 원본 ", "Brightness change between frames: source ")}
+        {jump(flk.means)}% → {t("맞춘 뒤", "after")} <b style={{ color: "var(--now)" }}>{jump(fixed)}%</b>
       </span>
     );
   }
@@ -229,19 +238,25 @@ function FlickerStatus({ c, flk, info }: { c: Ctx; flk: FlickerData; info: Info 
     return (
       <>
         <span className="sub">
-          재는 중 {full.done}/{full.total}장{left !== null ? ` · 약 ${Math.max(1, Math.round(left))}분 남음` : ""}
+          {t(`재는 중 ${full.done}/${full.total}장`, `Measuring ${full.done}/${full.total} frames`)}
+          {left !== null ? t(` · 약 ${Math.max(1, Math.round(left))}분 남음`, ` · about ${Math.max(1, Math.round(left))} min left`) : ""}
         </span>
         <button className="btn sm" onClick={c.stopScan}>
-          그만두기
+          {t("그만두기", "Cancel")}
         </button>
       </>
     );
   return (
     <>
       <button className="btn sm pri" onClick={c.scanAll}>
-        {info.frames}장 다 재기
+        {t(`${info.frames}장 다 재기`, `Measure all ${info.frames} frames`)}
       </button>
-      <span className="sub">안 재도 완성본을 만들 때 저절로 재요. 미리 재면 그래프로 볼 수 있어요.</span>
+      <span className="sub">
+        {t(
+          "안 재도 완성본을 만들 때 저절로 재요. 미리 재면 그래프로 볼 수 있어요.",
+          "If you skip this, it's measured automatically when making the final output. Measure ahead to see the graph.",
+        )}
+      </span>
     </>
   );
 }
@@ -250,17 +265,17 @@ const GRAPH_LEGEND = (
   <div className="lg">
     <span>
       <i style={{ background: "var(--sub)" }} />
-      원본
+      {t("원본", "Source")}
     </span>
     <span>
       <i style={{ background: "var(--now)" }} />
-      맞춘 뒤
+      {t("맞춘 뒤", "After")}
     </span>
   </div>
 );
 
 function FlickerCard({ c }: { c: Ctx }) {
-  const [ib, ibox] = useInfo(FLK_INFO, <FlickerPic />, "깜빡임 재기. 장마다 밝기를 고르게 맞춰요");
+  const [ib, ibox] = useInfo(FLK_INFO, <FlickerPic />, t("깜빡임 재기. 장마다 밝기를 고르게 맞춰요", "Measure flicker. Evens out brightness across frames"));
   const [fold, setFold] = useState(false);
   const [h, setH] = useState(GRAPH_H);
   const { flk, info, full } = c;
@@ -270,13 +285,16 @@ function FlickerCard({ c }: { c: Ctx }) {
     <div className="card graph">
       {graph && <GraphResize h={h} setH={setH} />}
       <div className="row">
-        <h4 style={{ margin: 0 }}>깜빡임 재기{ib}</h4>
+        <h4 style={{ margin: 0 }}>
+          {t("깜빡임 재기", "Measure flicker")}
+          {ib}
+        </h4>
         <FlickerStatus c={c} flk={flk} info={info} />
         <span className="sp" />
         {graph && GRAPH_LEGEND}
         {flk.full && (
           <button className="btn sm" onClick={() => setFold(!fold)}>
-            {fold ? "▸ 그래프 펴기" : "▾ 그래프 접기"}
+            {fold ? t("▸ 그래프 펴기", "▸ Show graph") : t("▾ 그래프 접기", "▾ Hide graph")}
           </button>
         )}
       </div>

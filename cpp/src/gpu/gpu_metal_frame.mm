@@ -10,7 +10,8 @@ StarPrep starPrep(const Plane& luma, double scale) {
   VN_PROF("gpu.starPrep");
   std::vector<float> kf;
   for (double v : gaussianKernel(scale)) kf.push_back(float(v));
-  if (kf.size() > 2 * CONV_MAX_R + 1) throw std::logic_error("GPU 별 찾기: 흐림 반경이 큼");
+  if (kf.size() > 2 * CONV_MAX_R + 1)
+    throw std::logic_error(vn::tr("GPU 별 찾기: 흐림 반경이 큼", "GPU star detection: blur radius too large"));
   int h = luma.h, w = luma.w;
   StarPrep sp{Plane(h, w, uninit), Plane(h, w, uninit), {}};
   int bh = h / 8, bw = w / 8, nb = bh * bw;

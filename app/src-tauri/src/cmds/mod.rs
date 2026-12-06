@@ -11,6 +11,7 @@ use crate::{App, Res};
 
 pub fn with_session<T>(st: &App, f: impl FnOnce(&mut Session) -> Res<T>) -> Res<T> {
     let mut g = lock(&st.session);
-    let s = g.as_mut().ok_or("열린 원본이 없거나 아직 여는 중입니다")?;
+    let s =
+        g.as_mut().ok_or(vn::lang::tr("열린 원본이 없거나 아직 여는 중입니다", "No source is open, or it is still opening"))?;
     f(s)
 }

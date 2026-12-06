@@ -4,6 +4,7 @@ use std::sync::OnceLock;
 
 use super::{MediaInfo, Pipe};
 use crate::engine::Result;
+use crate::lang::tr;
 use crate::tool_error_tail;
 
 /// 우리 색 이름 → ffmpeg 꼬리표
@@ -86,18 +87,27 @@ pub fn video_output_to(info: &MediaInfo, pick: &VideoPick) -> Result<(VideoOut, 
     let default_bits = match target.as_str() {
         "prores" | "hevc" => 10,
         "h264" => 8,
-        other => return Err(format!("지원 안 하는 영상 형식: {other}")),
+        other => return Err(crate::t!("지원 안 하는 영상 형식: {other}", "Unsupported video format: {other}")),
     };
     check_pick(info, &target, pick)?;
     let mut notes = Vec::new();
     let (mut primaries, mut transfer) =
         (pick.color.unwrap_or(&info.primaries).to_string(), pick.tone.unwrap_or(&info.transfer).to_string());
     if target == "h264" && transfer != "sdr" {
-        notes.push("HDR이 사라집니다: 이 형식은 일반 밝기만 담아서 일반 밝기로 바꿔 저장합니다.".to_string());
+        notes.push(
+            tr(
+                "HDR이 사라집니다: 이 형식은 일반 밝기만 담아서 일반 밝기로 바꿔 저장합니다.",
+                "HDR will be lost: this format only holds SDR, so it is saved as SDR.",
+            )
+            .to_string(),
+        );
         transfer = "sdr".into();
     }
     if target == "h264" && primaries != "bt709" {
-        notes.push("H.264는 공유용이라 일반 색으로 저장합니다.".to_string());
+        notes.push(
+            tr("H.264는 공유용이라 일반 색으로 저장합니다.", "H.264 is for sharing, so it is saved in standard color.")
+                .to_string(),
+        );
         primaries = "bt709".into();
     }
     let b = video_bits(&target, pick, default_bits, &transfer, &mut notes)?;
@@ -113,7 +123,10 @@ pub fn video_output_to(info: &MediaInfo, pick: &VideoPick) -> Result<(VideoOut, 
     let vo = VideoOut { target, bits: b, primaries, transfer, convert, profile, crf: pick.crf.unwrap_or(DEFAULT_CRF) };
     let (cw, ch) = coded_size(&vo, info.width, info.height);
     if (cw, ch) != (info.width, info.height) {
-        notes.push(format!("가로·세로가 홀수라 이 형식으로는 {cw}×{ch} 로 끝 한 줄을 잘라 저장합니다."));
+        notes.push(crate::t!(
+            "가로·세로가 홀수라 이 형식으로는 {cw}×{ch} 로 끝 한 줄을 잘라 저장합니다.",
+            "Width or height is odd, so this format saves at {cw}×{ch}, cropping the last line."
+        ));
     }
     Ok((vo, notes))
 }
@@ -121,13 +134,20 @@ pub fn video_output_to(info: &MediaInfo, pick: &VideoPick) -> Result<(VideoOut, 
 /// 고른 색·밝기·크기·프로파일·화질이 이 형식에서 되는지
 fn check_pick(info: &MediaInfo, target: &str, pick: &VideoPick) -> Result<()> {
     if let Some(c) = pick.color.filter(|c| !["bt709", "p3", "bt2020"].contains(c)) {
-        return Err(format!("영상 색 범위는 bt709·p3·bt2020 중 하나입니다: {c}"));
+        return Err(crate::t!(
+            "영상 색 범위는 bt709·p3·bt2020 중 하나입니다: {c}",
+            "Video color must be bt709, p3 or bt2020: {c}"
+        ));
     }
     if let Some(t) = pick.tone.filter(|t| !["sdr", "pq", "hlg"].contains(t)) {
-        return Err(format!("영상 밝기 방식은 sdr·pq·hlg 중 하나입니다: {t}"));
+        return Err(crate::t!("영상 밝기 방식은 sdr·pq·hlg 중 하나입니다: {t}", "Video brightness must be sdr, pq or hlg: {t}"));
     }
     if target != "prores" && (info.width > MAX_8K.0 || info.height > MAX_8K.1) {
-        return Err("이 형식은 8K(8192×4320)까지만 됩니다: ProRes나 사진(낱장) 저장을 쓰세요.".into());
+        return Err(tr(
+            "이 형식은 8K(8192×4320)까지만 됩니다: ProRes나 사진(낱장) 저장을 쓰세요.",
+            "This format supports up to 8K (8192×4320): use ProRes or save as photos.",
+        )
+        .into());
     }
     let allowed: &[&str] = match target {
         "prores" => &PRORES_PROFILES,
@@ -135,13 +155,21 @@ fn check_pick(info: &MediaInfo, target: &str, pick: &VideoPick) -> Result<()> {
         _ => &["high"],
     };
     if let Some(p) = pick.profile.filter(|p| !allowed.contains(p)) {
-        return Err(format!("{target} 프로파일은 {} 중 하나입니다: {p}", allowed.join("·")));
+        return Err(crate::t!(
+            "{target} 프로파일은 {} 중 하나입니다: {p}",
+            "{target} profile must be one of {}: {p}",
+            allowed.join("·")
+        ));
     }
     if target == "prores" && pick.crf.is_some() {
-        return Err("ProRes 는 화질 숫자 대신 프로파일(proxy·lt·422·hq·4444)로 고릅니다".into());
+        return Err(tr(
+            "ProRes 는 화질 숫자 대신 프로파일(proxy·lt·422·hq·4444)로 고릅니다",
+            "ProRes uses a profile (proxy, lt, 422, hq, 4444) instead of a quality number",
+        )
+        .into());
     }
     if let Some(c) = pick.crf.filter(|&c| c > MAX_CRF) {
-        return Err(format!("영상 화질 숫자는 0~{MAX_CRF} 입니다: {c}"));
+        return Err(crate::t!("영상 화질 숫자는 0~{MAX_CRF} 입니다: {c}", "Video quality must be 0 to {MAX_CRF}: {c}"));
     }
     Ok(())
 }
@@ -150,7 +178,7 @@ fn check_pick(info: &MediaInfo, target: &str, pick: &VideoPick) -> Result<()> {
 fn video_bits(target: &str, pick: &VideoPick, default_bits: u32, transfer: &str, notes: &mut Vec<String>) -> Result<u32> {
     let bits = match (target, pick.profile, pick.bits) {
         ("hevc", Some(p), Some(b)) if b != if p == "main" { 8 } else { 10 } => {
-            return Err(format!("HEVC 프로파일 {p} 와 비트 {b} 가 맞지 않습니다"))
+            return Err(crate::t!("HEVC 프로파일 {p} 와 비트 {b} 가 맞지 않습니다", "HEVC profile {p} does not match {b} bit"))
         }
         ("hevc", Some(p), _) => Some(if p == "main" { 8 } else { 10 }),
         _ => pick.bits,
@@ -158,15 +186,24 @@ fn video_bits(target: &str, pick: &VideoPick, default_bits: u32, transfer: &str,
     let mut b = match (target, bits) {
         ("prores", _) => 10,
         (_, Some(v)) if v == 8 || v == 10 => v,
-        (_, Some(v)) => return Err(format!("영상 비트는 8 또는 10 입니다: {v}")),
+        (_, Some(v)) => return Err(crate::t!("영상 비트는 8 또는 10 입니다: {v}", "Video bit depth must be 8 or 10: {v}")),
         _ => default_bits,
     };
     if target == "h264" && b != 8 {
-        notes.push("H.264는 8비트로 저장합니다(10비트 H.264는 재생되는 곳이 드뭅니다).".to_string());
+        notes.push(
+            tr(
+                "H.264는 8비트로 저장합니다(10비트 H.264는 재생되는 곳이 드뭅니다).",
+                "H.264 is saved in 8 bit (10-bit H.264 plays in few places).",
+            )
+            .to_string(),
+        );
         b = 8;
     }
     if transfer != "sdr" && b < 10 {
-        notes.push("HDR은 10비트 이상이 필요해서 10비트로 올렸습니다.".to_string());
+        notes.push(
+            tr("HDR은 10비트 이상이 필요해서 10비트로 올렸습니다.", "HDR needs 10 bit or more, so it was raised to 10 bit.")
+                .to_string(),
+        );
         b = 10;
     }
     Ok(b)
@@ -215,7 +252,7 @@ pub fn video_writer(path: &str, info: &MediaInfo, vo: &VideoOut) -> Result<Pipe>
     args.extend(strings(&["-i", "-", "-vf", &vf]));
     args.extend(codec_args(vo, (p, t, m)));
     args.extend(strings(&["-color_primaries", p, "-color_trc", t, "-colorspace", m, "-color_range", "tv", path]));
-    Pipe::spawn(&args, "저장")
+    Pipe::spawn(&args, tr("저장", "output"))
 }
 
 fn strings(v: &[&str]) -> Vec<String> {
@@ -300,7 +337,7 @@ pub fn preview_writer(path: &str, size: (usize, usize), fps: &str) -> Result<Pip
     args.extend(strings(&["-vf", "crop=trunc(iw/2)*2:trunc(ih/2)*2"]));
     args.extend(strings(&codec));
     args.extend(strings(&["-pix_fmt", "yuv420p", "-movflags", "+faststart", path]));
-    Pipe::spawn(&args, "미리보기 저장")
+    Pipe::spawn(&args, tr("미리보기 저장", "preview output"))
 }
 
 /// 조각 파일들을 다시 인코딩 없이 이어 붙임(jobs.concat)
@@ -308,7 +345,8 @@ pub fn concat(chunks: &[String], out_path: &str) -> Result<()> {
     let listing = format!("{out_path}.txt");
     let mut text = String::new();
     for c in chunks {
-        let abs = std::fs::canonicalize(c).map_err(|e| format!("조각 파일이 없습니다 {c}: {e}"))?;
+        let abs =
+            std::fs::canonicalize(c).map_err(|e| crate::t!("조각 파일이 없습니다 {c}: {e}", "Chunk file not found {c}: {e}"))?;
         // 작은따옴표 안에선 ' 를 '\'' 로(닫고, 탈출한 ', 다시 엶) — 경로에 ' 가 있어도 이어 붙이기가 되게
         text += &format!("file '{}'\n", abs.display().to_string().replace('\'', "'\\''"));
     }
@@ -317,9 +355,9 @@ pub fn concat(chunks: &[String], out_path: &str) -> Result<()> {
         .args(["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", &listing, "-c", "copy", out_path])
         .output();
     let _ = std::fs::remove_file(&listing);
-    let res = res.map_err(|e| format!("ffmpeg 를 실행할 수 없습니다: {e}"))?;
+    let res = res.map_err(|e| crate::t!("ffmpeg 를 실행할 수 없습니다: {e}", "Could not run ffmpeg: {e}"))?;
     if !res.status.success() {
-        return Err(format!("이어 붙이기 실패: {}", tool_error_tail(&res.stderr, 300)));
+        return Err(crate::t!("이어 붙이기 실패: {}", "Joining failed: {}", tool_error_tail(&res.stderr, 300)));
     }
     Ok(())
 }

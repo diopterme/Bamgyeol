@@ -4,11 +4,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Ctx } from "./App";
 import { skyFind, skyHist, skyMotion, skyPaint, skyUndo, type SkyHist } from "./api";
 import { ZOOM_HOW } from "./Preview";
-import { val } from "./knobdefs";
+import { K, val } from "./knobdefs";
 import { SKY_ALPHA, SKY_RGB } from "./overlay";
 import { BOX_HINT } from "./NoiseCard";
-import { useInfo } from "./Knobs";
+import { KnobRow, useInfo } from "./Knobs";
 import { SkyPic } from "./helppics";
+import { t } from "./i18n";
 
 export type Tool = "hand" | "brush" | "eraser" | "box";
 type Dab = [number, number, number]; // 장 좌표 x, y, 반지름
@@ -20,10 +21,10 @@ const CMD = MAC ? "⌘" : "Ctrl+";
 const ALT = MAC ? "⌥" : "Alt";
 const KEYS: Record<string, Tool> = { KeyH: "hand", KeyB: "brush", KeyE: "eraser", KeyM: "box" };
 const NAME: Record<Tool, [string, string]> = {
-  hand: ["손", "H · 스페이스 누르는 동안"],
-  brush: ["하늘 붓", "B"],
-  eraser: ["지우개", "E"],
-  box: ["네모 (노이즈 크기 재기)", "M"],
+  hand: [t("손", "Hand"), t("H · 스페이스 누르는 동안", "H · hold Space")],
+  brush: [t("하늘 붓", "Sky brush"), "B"],
+  eraser: [t("지우개", "Eraser"), "E"],
+  box: [t("네모 (노이즈 크기 재기)", "Box (measure noise)"), "M"],
 };
 const ICON: Record<Tool | "undo" | "redo", ReactNode> = {
   hand: (
@@ -198,15 +199,15 @@ type CmdIn = {
 function skyCommands({ c, idle, hist, setBusy, done, setStrokes, setMotionT }: CmdIn) {
   const step = (redo: boolean) => {
     if (!idle || !(redo ? hist.redo : hist.undo)) return;
-    setBusy(redo ? "다시 하는 중…" : "되돌리는 중…");
+    setBusy(redo ? t("다시 하는 중…", "Redoing…") : t("되돌리는 중…", "Undoing…"));
     skyUndo(redo)
       .then(done)
       .catch(e => c.toast(String(e)))
       .finally(() => setBusy(""));
   };
-  const find = (t: number) => {
-    setBusy(`${t + 1}번 장 보고 칠하는 중…`);
-    skyFind(t)
+  const find = (n: number) => {
+    setBusy(t(`${n + 1}번 장 보고 칠하는 중…`, `Painting from frame ${n + 1}…`));
+    skyFind(n)
       .then(h => {
         setStrokes([]);
         done(h);
@@ -214,11 +215,17 @@ function skyCommands({ c, idle, hist, setBusy, done, setStrokes, setMotionT }: C
       .catch(e => c.toast(String(e)))
       .finally(() => setBusy(""));
   };
-  const measure = (t: number) => {
-    setBusy(`${t + 1}번 장에서 하늘 움직임 재는 중…`);
-    skyMotion(t)
+  const measure = (n: number) => {
+    setBusy(t(`${n + 1}번 장에서 하늘 움직임 재는 중…`, `Measuring sky motion on frame ${n + 1}…`));
+    skyMotion(n)
       .then(h => {
-        if (!h.measured) return c.toast(`${t + 1}번 장에선 하늘 움직임을 못 쟀어요. 별이 잘 보이는 장에서 다시 누르세요.`);
+        if (!h.measured)
+          return c.toast(
+            t(
+              `${n + 1}번 장에선 하늘 움직임을 못 쟀어요. 별이 잘 보이는 장에서 다시 누르세요.`,
+              `Couldn't measure sky motion on frame ${n + 1}. Try again on a frame with clear stars.`,
+            ),
+          );
         setMotionT(h.motion_t ?? null);
         c.skyChanged(h.edited);
       })
@@ -288,30 +295,40 @@ export function ToolBar({ b }: { b: Tools }) {
       {b.can && (
         <>
           <hr />
-          {btn("undo", ["되돌리기", `${CMD}Z`], false, () => b.step(false), !b.idle || !b.hist.undo)}
-          {btn("redo", ["다시 하기", `⇧${CMD}Z`], false, () => b.step(true), !b.idle || !b.hist.redo)}
+          {btn("undo", [t("되돌리기", "Undo"), `${CMD}Z`], false, () => b.step(false), !b.idle || !b.hist.undo)}
+          {btn("redo", [t("다시 하기", "Redo"), `⇧${CMD}Z`], false, () => b.step(true), !b.idle || !b.hist.redo)}
         </>
       )}
     </div>
   );
 }
 
-export const toolHint = (t: Tool) =>
+export const toolHint = (tool: Tool) =>
   ({
-    hand: `끌면 옮겨지고, ${ZOOM_HOW} 확대돼요`,
-    brush: `끌면 하늘로 칠해요. ${ALT} 키를 누르는 동안은 지우개가 되고, [ ] 로 크기를 바꿔요`,
-    eraser: `끌면 하늘 칠을 지워 땅으로 바꿔요. ${ALT} 키를 누르는 동안은 붓이 되고, [ ] 로 크기를 바꿔요`,
+    hand: t(`끌면 옮겨지고, ${ZOOM_HOW} 확대돼요`, `Drag to move, ${ZOOM_HOW} to zoom`),
+    brush: t(
+      `끌면 하늘로 칠해요. ${ALT} 키를 누르는 동안은 지우개가 되고, [ ] 로 크기를 바꿔요`,
+      `Drag to paint sky. Hold ${ALT} to switch to the eraser. Use [ ] to change the size`,
+    ),
+    eraser: t(
+      `끌면 하늘 칠을 지워 땅으로 바꿔요. ${ALT} 키를 누르는 동안은 붓이 되고, [ ] 로 크기를 바꿔요`,
+      `Drag to erase sky paint and turn it into ground. Hold ${ALT} to switch to the brush. Use [ ] to change the size`,
+    ),
     box: BOX_HINT,
-  })[t];
+  })[tool];
 
 const SKY_INFO = (
   <>
-    <div>틀린 곳만 붓이나 지우개로 고쳐요.</div>
+    <div>{t("틀린 곳만 붓이나 지우개로 고쳐요.", "Fix only the wrong spots with the brush or eraser.")}</div>
     <div>
-      <b>자동으로 칠하기</b>는 지금 보는 장으로 하늘을 다시 찾아요. 별이 잘 보이는 장에서 누르세요.
+      <b>{t("자동으로 칠하기", "Auto paint")}</b>
+      {t(
+        "는 지금 보는 장으로 하늘을 다시 찾아요. 별이 잘 보이는 장에서 누르세요.",
+        " finds the sky again from the current frame. Press it on a frame with clear stars.",
+      )}
     </div>
     <div className="sub">
-      {ALT} 붓과 지우개 바꾸기 · [ ] 크기 · {CMD}Z 되돌리기 · O 칠 숨김
+      {ALT} {t("붓과 지우개 바꾸기", "switch brush and eraser")} · [ ] {t("크기", "size")} · {CMD}Z {t("되돌리기", "undo")} · O {t("칠 숨김", "hide paint")}
     </div>
   </>
 );
@@ -321,12 +338,15 @@ function MotionMeasure({ c, b }: { c: Ctx; b: Tools }) {
   return (
     <>
       <button className="btn sm" style={{ marginTop: 8 }} disabled={!!b.busy} onClick={() => b.measure(c.t)}>
-        이 장으로 하늘 움직임 재기
+        {t("이 장으로 하늘 움직임 재기", "Measure sky motion on this frame")}
       </button>
       <div className="kl">
         {b.motionT !== null
-          ? `${b.motionT + 1}번 장에서 잰 값으로 영상 내내 하늘을 옮겨요`
-          : "별이 잘 보이고 구름 없는 장에서 누르세요. 안 누르면 완성본이 하늘을 찾은 장에서 스스로 재요"}
+          ? t(`${b.motionT + 1}번 장에서 잰 값으로 영상 내내 하늘을 옮겨요`, `Moves the sky for the whole video using the value from frame ${b.motionT + 1}`)
+          : t(
+              "별이 잘 보이고 구름 없는 장에서 누르세요. 안 누르면 완성본이 하늘을 찾은 장에서 스스로 재요",
+              "Press it on a frame with clear stars and no clouds. If you don't, the final output measures it on the frame where it found the sky",
+            )}
       </div>
     </>
   );
@@ -335,18 +355,20 @@ function MotionMeasure({ c, b }: { c: Ctx; b: Tools }) {
 /** 2 정렬 탭 ② 하늘 확인(별 정렬일 때만, 자동 단추 하나) */
 export function SkyStep({ c, b }: { c: Ctx; b: Tools }) {
   const flk = c.flk;
-  const [ib, ibox] = useInfo(SKY_INFO, <SkyPic />, "하늘 확인. 주황이 하늘이에요");
+  const [ib, ibox] = useInfo(SKY_INFO, <SkyPic />, t("하늘 확인. 주황이 하늘이에요", "Check the sky. Orange is sky"));
   if (val(c.A, c.D, "align") !== "sky") return null;
   const head = (
     <h4>
-      <b className="no">2</b>하늘 확인하기{ib}
+      <b className="no">2</b>
+      {t("하늘 확인하기", "Check the sky")}
+      {ib}
     </h4>
   );
   if (!flk?.has_sky)
     return (
       <div className="step">
         {head}
-        <div className="kl">장이 적어서 하늘을 못 찾았어요. 움직임 정렬을 쓰세요.</div>
+        <div className="kl">{t("장이 적어서 하늘을 못 찾았어요. 움직임 정렬을 쓰세요.", "Too few frames to find the sky. Use Motion align.")}</div>
       </div>
     );
   const painting = b.tool === "brush" || b.tool === "eraser";
@@ -354,21 +376,23 @@ export function SkyStep({ c, b }: { c: Ctx; b: Tools }) {
     <div className="step">
       {head}
       {ibox}
-      <div className="kl">주황이 하늘이에요. 틀린 곳만 붓이나 지우개로 고쳐요.</div>
+      <div className="kl">{t("주황이 하늘이에요. 틀린 곳만 붓이나 지우개로 고쳐요.", "Orange is sky. Fix only the wrong spots with the brush or eraser.")}</div>
       <button className="btn sm" style={{ marginTop: 8 }} disabled={!!b.busy} onClick={() => b.find(c.t)}>
-        자동으로 칠하기
+        {t("자동으로 칠하기", "Auto paint")}
       </button>
       {painting && (
         <label className="kl" style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          붓 크기 <input type="range" style={{ flex: 1, minWidth: 0 }} min={RAD.min} max={RAD.max} value={b.rad} onChange={e => b.setRad(+e.target.value)} />{" "}
+          {t("붓 크기", "Brush size")}{" "}
+          <input type="range" style={{ flex: 1, minWidth: 0 }} min={RAD.min} max={RAD.max} value={b.rad} onChange={e => b.setRad(+e.target.value)} />{" "}
           <b>{b.rad}</b>
         </label>
       )}
       {(b.busy || c.skyEdited) && (
         <div className="kl" style={{ marginTop: 6 }}>
-          {b.busy || "고친 칠을 써요"}
+          {b.busy || t("고친 칠을 써요", "Using your edited paint")}
         </div>
       )}
+      <KnobRow x={K.sky_hold} S={c.A} D={c.D} set={c.setA} lumaAuto={c.lumaAuto} />
       {val(c.A, c.D, "sky_hold") === true && <MotionMeasure c={c} b={b} />}
     </div>
   );

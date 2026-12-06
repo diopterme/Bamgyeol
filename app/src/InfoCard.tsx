@@ -2,6 +2,7 @@
 // 누를 때만 뜸 · ⓘ 를 꼬리로 가리킴 · ✕·Esc·바깥 누르기·창 크기 바꾸기 = 닫힘 · 바깥 누르기로 닫히니 한 번에 하나.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { t } from "./i18n";
 
 // 그림 카드 = 크게, 항목 옆. 자리가 모자라면 MIN 까지 줄임
 const W_PIC = 760,
@@ -82,11 +83,11 @@ export function InfoCard({ btn, pic, title, children, onClose }: CardProps) {
       ref={el}
       className="icard"
       role="dialog"
-      aria-label={title ?? "설명"}
+      aria-label={title ?? t("설명", "Help")}
       style={{ width: pos?.w ?? W_TEXT, left: pos?.x ?? 0, top: pos?.y ?? 0, visibility: pos ? "visible" : "hidden" }}
     >
       {pos && pos.tail >= 0 && <i className={"tail " + pos.side} style={{ top: pos.tail }} />}
-      <button className="ix" title="닫기 (Esc)" onClick={onClose}>
+      <button className="ix" title={t("닫기 (Esc)", "Close (Esc)")} onClick={onClose}>
         ✕
       </button>
       {title && <h5>{title}</h5>}

@@ -2,6 +2,8 @@
 use std::ffi::{c_char, c_int, CStr, CString};
 use std::ptr;
 
+use crate::lang::tr;
+
 mod ffi;
 mod preview;
 mod renderer;
@@ -41,13 +43,16 @@ pub fn check_abi() -> Result<()> {
     if got == ABI_VERSION {
         Ok(())
     } else {
-        Err(format!("엔진 판이 맞지 않습니다(엔진 ABI {got}, 기대 {ABI_VERSION}): 다시 빌드하세요"))
+        Err(crate::t!(
+            "엔진 판이 맞지 않습니다(엔진 ABI {got}, 기대 {ABI_VERSION}): 다시 빌드하세요",
+            "Engine version mismatch (engine ABI {got}, expected {ABI_VERSION}): rebuild"
+        ))
     }
 }
 
 /// 설정 값·경로가 C 로 가므로 글자 안 0 바이트는 오류로(C 쪽이 거기서 글이 끝난 줄 앎)
 fn cstr(s: &str) -> Result<CString> {
-    CString::new(s).map_err(|_| format!("글자 안에 0 바이트가 있습니다: {}", s.escape_debug()))
+    CString::new(s).map_err(|_| crate::t!("글자 안에 0 바이트가 있습니다: {}", "Text contains a zero byte: {}", s.escape_debug()))
 }
 
 pub fn set_threads(n: usize) {
@@ -84,7 +89,7 @@ impl Settings {
     /// JSON 객체(사용자가 바꾼 값만)로 만들고 검사.
     pub fn from_json(v: &serde_json::Value) -> Result<Self> {
         let s = Settings(unsafe { ffi::vn_settings_new() });
-        let obj = v.as_object().ok_or("설정은 {이름: 값} 이어야 합니다")?;
+        let obj = v.as_object().ok_or(tr("설정은 {이름: 값} 이어야 합니다", "Settings must be {name: value}"))?;
         for (k, val) in obj {
             let text = match val {
                 serde_json::Value::String(t) => t.clone(),
@@ -154,7 +159,7 @@ impl Image {
     pub fn luma_small(&self, transfer: &str, matrix: &str, out: &mut [f32]) -> Result<()> {
         let (h, w) = self.dims();
         if out.len() != h * w {
-            return Err("밝기 자리 크기가 장과 다릅니다".into());
+            return Err(tr("밝기 자리 크기가 장과 다릅니다", "Brightness buffer size does not match the frame").into());
         }
         check(unsafe { ffi::vn_luma_small(self.0, cstr(transfer)?.as_ptr(), cstr(matrix)?.as_ptr(), out.as_mut_ptr()) })
     }
@@ -287,7 +292,9 @@ pub fn quantize_rgb(rgb: &[f32], bits: u32, dither: f64, seed: u64) -> Result<Ve
                 })
             })
             .collect();
-        parts.into_iter().try_for_each(|h| h.join().map_err(|_| "정수로 바꾸기 스레드가 죽었습니다".to_string())?)
+        parts.into_iter().try_for_each(|h| {
+            h.join().map_err(|_| tr("정수로 바꾸기 스레드가 죽었습니다", "Integer conversion thread died").to_string())?
+        })
     })?;
     Ok(out)
 }
@@ -308,7 +315,7 @@ pub fn flicker_grid(h: usize, w: usize, s: &Settings) -> Result<(usize, usize)> 
 /// 깜빡임 분석: (장마다 전체 곱, 장마다 칸 곱 t·gy·gx)
 pub fn flicker_analysis(lumas: &[f32], t: usize, h: usize, w: usize, s: &Settings) -> Result<(Vec<f64>, Vec<f64>)> {
     if lumas.len() != t * h * w {
-        return Err("밝기 개수가 장 수 × 크기와 다릅니다".into());
+        return Err(tr("밝기 개수가 장 수 × 크기와 다릅니다", "Brightness count does not match frames × size").into());
     }
     let (gy, gx) = flicker_grid(h, w, s)?;
     let mut g = vec![0.0; t];
@@ -321,9 +328,9 @@ pub fn flicker_analysis(lumas: &[f32], t: usize, h: usize, w: usize, s: &Setting
 
 /// 하늘 지도(가운데 mid, 앞뒤 7장 것만 씀 — 나머지 None 가능), h·w = 장 크기
 pub fn find_sky(frames: &[Option<Image>], mid: usize, h: usize, w: usize) -> Result<Vec<f32>> {
-    let mid_dims = frames.get(mid).and_then(Option::as_ref).ok_or("가운데 장이 없습니다")?.dims();
+    let mid_dims = frames.get(mid).and_then(Option::as_ref).ok_or(tr("가운데 장이 없습니다", "Middle frame is missing"))?.dims();
     if frames.iter().flatten().any(|im| im.dims() != mid_dims) || mid_dims != (h, w) {
-        return Err("하늘 지도용 장 크기가 서로 다릅니다".into());
+        return Err(tr("하늘 지도용 장 크기가 서로 다릅니다", "Frames for the sky mask differ in size").into());
     }
     let ptrs: Vec<*const ffi::Opaque> = frames.iter().map(|f| f.as_ref().map_or(ptr::null(), |im| im.0 as *const _)).collect();
     let mut out = vec![0f32; h * w];
@@ -336,12 +343,12 @@ pub const SKY_MOTION_LEN: usize = 32;
 
 /// 하늘 움직임 한 번 재기(설정 sky_hold): frames[mid] 기준 다른 장(원본 차례, 같은 크기)으로. 못 재면 None
 pub fn measure_sky(frames: &[Image], mid: usize, sky: &[f32]) -> Result<Option<Vec<f64>>> {
-    let (h, w) = frames.get(mid).ok_or("가운데 장이 없습니다")?.dims();
+    let (h, w) = frames.get(mid).ok_or(tr("가운데 장이 없습니다", "Middle frame is missing"))?.dims();
     if sky.len() != h * w {
-        return Err("하늘 지도 크기가 장과 다릅니다".into());
+        return Err(tr("하늘 지도 크기가 장과 다릅니다", "Sky mask size does not match the frame").into());
     }
     if frames.iter().any(|im| im.dims() != (h, w)) {
-        return Err("하늘 움직임을 잴 장 크기가 서로 다릅니다".into());
+        return Err(tr("하늘 움직임을 잴 장 크기가 서로 다릅니다", "Frames for measuring sky motion differ in size").into());
     }
     let ptrs: Vec<*const ffi::Opaque> = frames.iter().map(|im| im.0 as *const _).collect();
     let (mut out, mut found) = (vec![0f64; SKY_MOTION_LEN], 0);
@@ -369,7 +376,7 @@ pub fn sky_split(r: &Image, img: &Image, gap: i32) -> Result<Vec<f32>> {
 /// 하늘 움직임: r 의 점들(x, y 번갈아)이 gap 장 떨어진 img 에서 어디인지. 별이 모자라 못 찾으면 None
 pub fn sky_map_points(r: &Image, img: &Image, gap: i32, xy: &[f64]) -> Result<Option<Vec<f64>>> {
     if !xy.len().is_multiple_of(2) {
-        return Err("점은 x, y 짝이어야 합니다".into());
+        return Err(tr("점은 x, y 짝이어야 합니다", "Points must be x, y pairs").into());
     }
     let mut out = vec![0.0; xy.len()];
     let mut found = 0;
@@ -409,20 +416,33 @@ pub fn profiles_to_json(flat: &[f64], meta: serde_json::Value) -> serde_json::Va
 /// 저장 JSON → 평평한 기록(크기·값 검사)
 pub fn profiles_from_json(v: &serde_json::Value) -> Result<Vec<f64>> {
     if v["version"] != 1 {
-        return Err(format!("노이즈 기록 형식이 다릅니다: {}", v["version"]));
+        return Err(crate::t!("노이즈 기록 형식이 다릅니다: {}", "Unknown noise profile format: {}", v["version"]));
     }
     let (nb, bins) = profile_size();
-    let chs = v["channels"].as_array().filter(|a| a.len() == 3).ok_or("노이즈 기록에 채널 3개가 없습니다")?;
+    let chs = v["channels"]
+        .as_array()
+        .filter(|a| a.len() == 3)
+        .ok_or(tr("노이즈 기록에 채널 3개가 없습니다", "Noise profile does not have 3 channels"))?;
     let nums = |x: &serde_json::Value, n: usize| -> Result<Vec<f64>> {
-        let a = x.as_array().filter(|a| a.len() == n).ok_or("노이즈 기록 크기가 다릅니다")?;
+        let a = x
+            .as_array()
+            .filter(|a| a.len() == n)
+            .ok_or(tr("노이즈 기록 크기가 다릅니다", "Noise profile size does not match"))?;
         a.iter()
-            .map(|y| y.as_f64().filter(|f| f.is_finite()).ok_or_else(|| "노이즈 기록 값이 숫자가 아닙니다".to_string()))
+            .map(|y| {
+                y.as_f64()
+                    .filter(|f| f.is_finite())
+                    .ok_or_else(|| tr("노이즈 기록 값이 숫자가 아닙니다", "Noise profile value is not a number").to_string())
+            })
             .collect()
     };
     let mut out = Vec::with_capacity(profile_len());
     for c in chs {
         out.extend(nums(&c["edges"], bins + 1)?);
-        let sg = c["sigma"].as_array().filter(|a| a.len() == nb).ok_or("노이즈 기록 대역 수가 다릅니다")?;
+        let sg = c["sigma"]
+            .as_array()
+            .filter(|a| a.len() == nb)
+            .ok_or(tr("노이즈 기록 대역 수가 다릅니다", "Noise profile band count does not match"))?;
         for b in sg {
             out.extend(nums(b, bins)?);
         }

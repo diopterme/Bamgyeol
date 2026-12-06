@@ -5,6 +5,7 @@ use std::sync::mpsc::{sync_channel, Receiver};
 use std::sync::Mutex;
 
 use crate::engine::{Image, Renderer, Result};
+use crate::lang::tr;
 use crate::media::{self, MediaInfo};
 use crate::photo::PhotoSource;
 use crate::prof;
@@ -52,7 +53,7 @@ impl Source {
             };
             return Ok(Source::Video { path: p.to_string(), info });
         }
-        Err(format!("영상 파일도 사진 폴더도 아닙니다: {p}"))
+        Err(crate::t!("영상 파일도 사진 폴더도 아닙니다: {p}", "Not a video file or a photo folder: {p}"))
     }
 
     pub fn info(&self) -> &MediaInfo {
@@ -200,7 +201,7 @@ fn feed_video(
                 Ok(())
             })();
             drop(rx); // 넣기가 멈췄으면 받기도 풀어 줌
-            let read = reader.join().map_err(|_| "영상 읽기 스레드가 죽었습니다".to_string())?;
+            let read = reader.join().map_err(|_| tr("영상 읽기 스레드가 죽었습니다", "Video reading thread died").to_string())?;
             fed.and(if read.as_ref().is_err_and(|e| e == "멈춤") { Ok(()) } else { read })
         })
     })
@@ -241,7 +242,9 @@ fn feed_photos(
                 })
                 .collect();
             for k in lo..hi {
-                let (im, pv) = rxs[(k - lo) % n].recv().map_err(|_| "사진 풀기 일꾼이 멈췄습니다".to_string())??;
+                let (im, pv) = rxs[(k - lo) % n]
+                    .recv()
+                    .map_err(|_| tr("사진 풀기 일꾼이 멈췄습니다", "Photo decoding worker stopped").to_string())??;
                 prof::time("읽기: 엔진에 넣기(add)", || r.add(k as i32, im))?;
                 prof::time("읽기: 넘기기 기다림", || send(k, pv))?;
             }
@@ -305,7 +308,11 @@ fn small_luma_of(
 ) -> Result<()> {
     let im = ps.image(k, true)?;
     if im.dims() != dims {
-        return Err("사진 크기가 다릅니다: 한 묶음은 같은 크기여야 합니다".to_string());
+        return Err(tr(
+            "사진 크기가 다릅니다: 한 묶음은 같은 크기여야 합니다",
+            "Photo sizes differ: all photos in a sequence must be the same size",
+        )
+        .to_string());
     }
     im.luma_small(transfer, matrix, out)
 }
@@ -321,7 +328,7 @@ fn photo_small_lumas(
 ) -> Result<(Vec<f32>, usize, usize, usize)> {
     let count = count.min(ps.files.len().saturating_sub(start));
     if count == 0 {
-        return Err("사진이 없습니다".into());
+        return Err(tr("사진이 없습니다", "No photos found").into());
     }
     let first = ps.image(start, true)?;
     let (h, w) = first.dims();

@@ -9,6 +9,7 @@
 #include "denoise.h"
 #include "frameout.h"
 #include "gpu/gpu.h"
+#include "lang.h"
 #include "parallel.h"
 #include "pipeline.h"
 #include "pool.h"
@@ -103,7 +104,9 @@ Renderer& Preview::rendererFor(const Settings& s) {
 
 const Image& Preview::rawAt(int k) const {
   auto it = raw_.find(k);
-  if (it == raw_.end()) throw std::invalid_argument("미리보기에 " + std::to_string(k) + " 장이 없습니다");
+  if (it == raw_.end())
+    throw std::invalid_argument(vn::tr("미리보기에 ", "Preview does not have frame ") + std::to_string(k) +
+                                vn::tr(" 장이 없습니다", ""));
   return it->second;
 }
 
@@ -119,7 +122,8 @@ Preview::Entry& Preview::mergedFor(int t, int lo, int hi, const Settings& s) {
   }
   if (su_.skyKey >= 0 && t != su_.skyKey)
     throw std::invalid_argument(
-        "카메라가 움직이는 영상은 보는 장까지 옮긴 하늘 지도로 미리보기를 다시 만들어야 합니다");
+        vn::tr("카메라가 움직이는 영상은 보는 장까지 옮긴 하늘 지도로 미리보기를 다시 만들어야 합니다",
+               "With a moving camera, the preview must be rebuilt with the sky mask moved to the viewed frame"));
   Renderer& r = rendererFor(s);
   // 렌더 skyFor 와 같은 계산: 조각 첫 장 지도를 땅 밀림만큼 옮김
   const auto& d = su_.skyDrift;
@@ -141,11 +145,13 @@ Preview::Entry& Preview::mergedFor(int t, int lo, int hi, const Settings& s) {
 
 Image Preview::region(int t, int lo, int hi, const Settings& s, Rect r) {
   validate(s);
-  if (t < lo || t >= hi) throw std::invalid_argument("보는 장이 앞뒤 장 범위 밖입니다");
+  if (t < lo || t >= hi)
+    throw std::invalid_argument(
+        vn::tr("보는 장이 앞뒤 장 범위 밖입니다", "Viewed frame is outside the neighbor range"));
   const Image& ref = rawAt(t);
   int H = ref[0].h, W = ref[0].w;
   if (r.w <= 0 || r.h <= 0 || r.x < 0 || r.y < 0 || r.x + r.w > W || r.y + r.h > H)
-    throw std::invalid_argument("미리보기 영역이 장 밖입니다");
+    throw std::invalid_argument(vn::tr("미리보기 영역이 장 밖입니다", "Preview area is outside the frame"));
   Entry& e = mergedFor(t, lo, hi, s);
   const auto& prof = fixed_.empty() ? e.profiles : fixed_;
   if (needsWhole(s)) {
@@ -210,15 +216,17 @@ std::vector<NoiseProfile> Preview::autoProfiles(int t, int lo, int hi, const Set
 std::vector<NoiseProfile> Preview::boxProfiles(int t, int lo, int hi, const Settings& s,
                                                const std::vector<Rect>& boxes) {
   validate(s);
-  if (boxes.empty()) throw std::invalid_argument("잴 네모가 없습니다");
+  if (boxes.empty()) throw std::invalid_argument(vn::tr("잴 네모가 없습니다", "No boxes to measure"));
   Entry& e = mergedFor(t, lo, hi, s);
   int H = e.merged[0].h, W = e.merged[0].w;
   int bands = int(e.profiles[0].sigma.size());
   // ratio[c] = 네모·고운 대역마다 (잰 σ / 자동 σ)
   std::vector<std::vector<double>> ratio(3);
   for (const Rect& r : boxes) {
-    if (r.w < NB_MIN_BOX || r.h < NB_MIN_BOX) throw std::invalid_argument("네모가 너무 작습니다(64×64 이상)");
-    if (r.x < 0 || r.y < 0 || r.x + r.w > W || r.y + r.h > H) throw std::invalid_argument("네모가 장 밖입니다");
+    if (r.w < NB_MIN_BOX || r.h < NB_MIN_BOX)
+      throw std::invalid_argument(vn::tr("네모가 너무 작습니다(64×64 이상)", "Box is too small (64×64 or larger)"));
+    if (r.x < 0 || r.y < 0 || r.x + r.w > W || r.y + r.h > H)
+      throw std::invalid_argument(vn::tr("네모가 장 밖입니다", "Box is outside the frame"));
     Image c = crop(e.merged, r);
     double bright = 0;
     for (float v : c[0].v) bright += v;
@@ -256,7 +264,7 @@ void Preview::fixProfiles(std::vector<NoiseProfile> p) {
 Image Preview::original(int t, Rect r) const {
   const Image& im = rawAt(t);
   if (r.w <= 0 || r.h <= 0 || r.x < 0 || r.y < 0 || r.x + r.w > im[0].w || r.y + r.h > im[0].h)
-    throw std::invalid_argument("미리보기 영역이 장 밖입니다");
+    throw std::invalid_argument(vn::tr("미리보기 영역이 장 밖입니다", "Preview area is outside the frame"));
   return crop(im, r);
 }
 

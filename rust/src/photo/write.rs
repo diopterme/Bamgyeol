@@ -5,6 +5,7 @@ use std::process::Stdio;
 use tiff::tags::Tag;
 
 use crate::engine::{self, Result};
+use crate::lang::tr;
 use crate::media::{ff_matrix, ff_primaries, ff_transfer, MediaInfo};
 
 use super::exif::copy_exif;
@@ -58,7 +59,7 @@ fn format_bits(target: &str) -> Result<&'static [u32]> {
         "tiff" | "png" | "jxl" => &[16, 8],
         "avif" | "heic" => &[10, 8],
         "jpg" => &[8],
-        other => return Err(format!("지원 안 하는 사진 형식: {other}")),
+        other => return Err(crate::t!("지원 안 하는 사진 형식: {other}", "Unsupported photo format: {other}")),
     })
 }
 
@@ -66,45 +67,82 @@ pub fn output_settings(info: &MediaInfo, t: &Target, q: Quality) -> Result<(OutS
     let target = t.format.clone().unwrap_or_else(|| info.format.clone());
     let allowed = format_bits(&target)?;
     if let Some(p) = t.primaries.as_deref().filter(|p| !["bt709", "p3", "bt2020"].contains(p)) {
-        return Err(format!("사진 색은 bt709·p3·bt2020 중 하나입니다: {p}"));
+        return Err(crate::t!("사진 색은 bt709·p3·bt2020 중 하나입니다: {p}", "Photo color must be bt709, p3 or bt2020: {p}"));
     }
     if let Some(v) = t.transfer.as_deref().filter(|v| !["sdr", "pq", "hlg"].contains(v)) {
-        return Err(format!("사진 밝기는 sdr·pq·hlg 중 하나입니다: {v}"));
+        return Err(crate::t!("사진 밝기는 sdr·pq·hlg 중 하나입니다: {v}", "Photo brightness must be sdr, pq or hlg: {v}"));
     }
     if let Some(b) = t.bits.filter(|b| !allowed.contains(b)) {
-        return Err(format!(
+        return Err(crate::t!(
             "{}는 {}비트로 저장할 수 없습니다({}비트만)",
+            "{} cannot be saved in {} bit (only {} bit)",
             target.to_uppercase(),
             b,
             allowed.iter().map(u32::to_string).collect::<Vec<_>>().join("·")
         ));
     }
     if target == "jpg" && t.transfer.as_deref().is_some_and(|v| v != "sdr") {
-        return Err("JPG 는 HDR 을 못 담습니다: 밝기를 일반으로 고르거나 다른 형식을 쓰세요".into());
+        return Err(tr(
+            "JPG 는 HDR 을 못 담습니다: 밝기를 일반으로 고르거나 다른 형식을 쓰세요",
+            "JPG cannot hold HDR: choose SDR or another format",
+        )
+        .into());
     }
     let mut notes = Vec::new();
     let mut primaries = t.primaries.clone().unwrap_or_else(|| info.primaries.clone());
     let mut transfer = t.transfer.clone().unwrap_or_else(|| info.transfer.clone());
     if target == "jpg" && transfer != "sdr" {
-        notes.push("HDR이 사라집니다: 이 형식은 일반 밝기만 담아서 일반 밝기로 바꿔 저장합니다.".to_string());
+        notes.push(
+            tr(
+                "HDR이 사라집니다: 이 형식은 일반 밝기만 담아서 일반 밝기로 바꿔 저장합니다.",
+                "HDR will be lost: this format only holds SDR, so it is saved as SDR.",
+            )
+            .to_string(),
+        );
         transfer = "sdr".into();
     }
     if target == "jpg" && primaries == "bt2020" && t.primaries.is_none() {
-        notes.push("JPG에서 아주 넓은 색(Rec.2020)을 제대로 보여 주는 곳이 드물어 넓은 색(P3)으로 저장합니다.".to_string());
+        notes.push(
+            tr(
+                "JPG에서 아주 넓은 색(Rec.2020)을 제대로 보여 주는 곳이 드물어 넓은 색(P3)으로 저장합니다.",
+                "Few viewers show very wide color (Rec.2020) correctly in JPG, so it is saved in wide color (P3).",
+            )
+            .to_string(),
+        );
         primaries = "p3".into();
     }
     let bits = t.bits.unwrap_or(allowed[0]);
     if transfer != "sdr" && bits < 10 {
-        return Err("HDR 은 10비트 이상이 필요합니다: 8비트로 저장하려면 밝기를 일반(SDR)으로 고르세요".into());
+        return Err(tr(
+            "HDR 은 10비트 이상이 필요합니다: 8비트로 저장하려면 밝기를 일반(SDR)으로 고르세요",
+            "HDR needs 10 bit or more: choose SDR to save in 8 bit",
+        )
+        .into());
     }
     if info.bits < bits && t.bits.is_none() && !matches!(target.as_str(), "tiff" | "png" | "jxl") {
-        notes.push(format!("원본은 {}비트지만 {bits}비트로 저장합니다(손해 없음).", info.bits));
+        notes.push(crate::t!(
+            "원본은 {}비트지만 {bits}비트로 저장합니다(손해 없음).",
+            "The source is {} bit but is saved in {bits} bit (no loss).",
+            info.bits
+        ));
     }
     if info.transfer != "sdr" && transfer == "sdr" && target != "jpg" {
-        notes.push("HDR 원본을 일반 밝기로 바꿔 저장합니다(밝은 곳은 눌러 담음).".to_string());
+        notes.push(
+            tr(
+                "HDR 원본을 일반 밝기로 바꿔 저장합니다(밝은 곳은 눌러 담음).",
+                "The HDR source is saved as SDR (bright areas are compressed).",
+            )
+            .to_string(),
+        );
     }
     if info.transfer == "sdr" && transfer != "sdr" {
-        notes.push("일반 밝기 원본을 HDR 로 저장합니다: 흰색 = 203nit, 더 밝아지지는 않습니다.".to_string());
+        notes.push(
+            tr(
+                "일반 밝기 원본을 HDR 로 저장합니다: 흰색 = 203nit, 더 밝아지지는 않습니다.",
+                "The SDR source is saved as HDR: white = 203 nits, it does not get brighter.",
+            )
+            .to_string(),
+        );
     }
     Ok((OutSettings { target, primaries, transfer, bits, q }, notes))
 }
@@ -130,7 +168,7 @@ fn icc_bytes(primaries: &str, transfer: &str) -> Result<Vec<u8>> {
         ("bt709", "sdr") => include_bytes!("../../../lab/icc/bt709_sdr.icc"),
         ("p3", "sdr") => include_bytes!("../../../lab/icc/p3_sdr.icc"),
         ("bt2020", "sdr") => include_bytes!("../../../lab/icc/bt2020_sdr.icc"),
-        _ => return Err(format!("ICC 없음: {primaries}/{transfer}")),
+        _ => return Err(crate::t!("ICC 없음: {primaries}/{transfer}", "No ICC profile: {primaries}/{transfer}")),
     };
     Ok(b.to_vec())
 }
@@ -188,17 +226,18 @@ fn tiff_strips(px: &[u16], h: usize, w: usize, bits: u32) -> Vec<Vec<u8>> {
 pub(super) fn write_tiff(path: &Path, px: &[u16], h: usize, w: usize, bits: u32, icc: &[u8]) -> Result<()> {
     use tiff::encoder::{Rational, TiffEncoder};
     use tiff::tags::ResolutionUnit;
-    let bad = |e: tiff::TiffError| format!("TIFF 저장 실패({}): {e}", path.display());
+    let bad = |e: tiff::TiffError| crate::t!("TIFF 저장 실패({}): {e}", "Could not save TIFF ({}): {e}", path.display());
     let wide = bits == 16;
     let strips = tiff_strips(px, h, w, bits);
     let n = strips.len();
-    let f = std::fs::File::create(path).map_err(|e| format!("{} 를 못 만듦: {e}", path.display()))?;
+    let f =
+        std::fs::File::create(path).map_err(|e| crate::t!("{} 를 못 만듦: {e}", "Could not create {}: {e}", path.display()))?;
     let mut enc = TiffEncoder::new(std::io::BufWriter::new(f)).map_err(bad)?;
     let mut dir = enc.image_directory().map_err(bad)?;
     let (mut offs, mut counts) = (Vec::with_capacity(n), Vec::with_capacity(n));
     for z in &strips {
         let off = dir.write_data(&z[..]).map_err(bad)?;
-        offs.push(u32::try_from(off).map_err(|_| "TIFF 가 4GB 를 넘습니다".to_string())?);
+        offs.push(u32::try_from(off).map_err(|_| tr("TIFF 가 4GB 를 넘습니다", "TIFF is larger than 4GB").to_string())?);
         counts.push(z.len() as u32);
     }
     let b = if wide { 16u16 } else { 8 };
@@ -229,7 +268,7 @@ fn write_tiff_exif(path: &Path, px: &[u16], h: usize, w: usize, bits: u32, icc: 
     let Some((keep, next)) = ifd0_without_size(&t) else { return Ok(false) };
     let out = with_big_strips(t, keep, next, px, h, w, bits)?;
     crate::prof::time("저장: TIFF 쓰기", || std::fs::write(path, &out))
-        .map_err(|e| format!("{} 를 못 씀: {e}", path.display()))?;
+        .map_err(|e| crate::t!("{} 를 못 씀: {e}", "Could not write {}: {e}", path.display()))?;
     Ok(true)
 }
 
@@ -281,7 +320,7 @@ fn with_big_strips(
     w: usize,
     bits: u32,
 ) -> Result<Vec<u8>> {
-    let too_big = || "TIFF 가 4GB 를 넘습니다".to_string();
+    let too_big = || tr("TIFF 가 4GB 를 넘습니다", "TIFF is larger than 4GB").to_string();
     // TIFF 값 자리는 짝수 바이트에서 시작
     let align = |out: &mut Vec<u8>| {
         if out.len() % 2 == 1 {
@@ -326,7 +365,7 @@ fn append_strips(out: &mut Vec<u8>, px: &[u16], h: usize, w: usize, bits: u32) -
         if out.len() % 2 == 1 {
             out.push(0);
         }
-        offs.push(u32::try_from(out.len()).map_err(|_| "TIFF 가 4GB 를 넘습니다".to_string())?);
+        offs.push(u32::try_from(out.len()).map_err(|_| tr("TIFF 가 4GB 를 넘습니다", "TIFF is larger than 4GB").to_string())?);
         out.extend_from_slice(z);
     }
     Ok((offs, strips.iter().map(|z| z.len() as u32).collect()))
@@ -345,8 +384,9 @@ fn long_entry(tag: Tag, count: u32, value: u32) -> IfdEntry {
 }
 
 fn write_png(path: &Path, px: &[u16], h: usize, w: usize, bits: u32, chunks: &[([u8; 4], Vec<u8>)]) -> Result<()> {
-    let bad = |e: png::EncodingError| format!("PNG 저장 실패({}): {e}", path.display());
-    let f = std::fs::File::create(path).map_err(|e| format!("{} 를 못 만듦: {e}", path.display()))?;
+    let bad = |e: png::EncodingError| crate::t!("PNG 저장 실패({}): {e}", "Could not save PNG ({}): {e}", path.display());
+    let f =
+        std::fs::File::create(path).map_err(|e| crate::t!("{} 를 못 만듦: {e}", "Could not create {}: {e}", path.display()))?;
     let mut enc = png::Encoder::new(std::io::BufWriter::new(f), w as u32, h as u32);
     enc.set_color(png::ColorType::Rgb);
     enc.set_depth(if bits == 16 { png::BitDepth::Sixteen } else { png::BitDepth::Eight });
@@ -362,9 +402,11 @@ fn write_png(path: &Path, px: &[u16], h: usize, w: usize, bits: u32, chunks: &[(
 
 fn write_jpg(path: &Path, px: &[u16], h: usize, w: usize, quality: u8, icc: &[u8]) -> Result<()> {
     let px8: Vec<u8> = px.iter().map(|&v| v as u8).collect();
-    let mut enc = jpeg_encoder::Encoder::new_file(path, quality).map_err(|e| format!("JPG 저장 실패: {e}"))?;
-    enc.add_icc_profile(icc).map_err(|e| format!("JPG 저장 실패: {e}"))?;
-    enc.encode(&px8, w as u16, h as u16, jpeg_encoder::ColorType::Rgb).map_err(|e| format!("JPG 저장 실패: {e}"))
+    let mut enc =
+        jpeg_encoder::Encoder::new_file(path, quality).map_err(|e| crate::t!("JPG 저장 실패: {e}", "Could not save JPG: {e}"))?;
+    enc.add_icc_profile(icc).map_err(|e| crate::t!("JPG 저장 실패: {e}", "Could not save JPG: {e}"))?;
+    enc.encode(&px8, w as u16, h as u16, jpeg_encoder::ColorType::Rgb)
+        .map_err(|e| crate::t!("JPG 저장 실패: {e}", "Could not save JPG: {e}"))
 }
 
 /// 색 이름 → CICP 번호(ITU-T H.273)
@@ -396,7 +438,7 @@ fn jxl_space(p: &str, t: &str) -> Result<&'static str> {
         ("bt2020", "hlg") => "RGB_D65_202_Rel_HLG",
         ("p3", "pq") => "RGB_D65_DCI_Rel_PeQ",
         ("p3", "hlg") => "RGB_D65_DCI_Rel_HLG",
-        _ => return Err(format!("JXL 색 공간 없음: {p}/{t}")),
+        _ => return Err(crate::t!("JXL 색 공간 없음: {p}/{t}", "No JXL color space: {p}/{t}")),
     })
 }
 
@@ -440,7 +482,7 @@ pub fn write_image(
         "heic" if cfg!(windows) => save_heif_enc(path, &f, s, peak)?,
         "heic" => save_sips(path, &f, s)?,
         "avif" => save_avif(path, &f, s)?,
-        other => return Err(format!("지원 안 하는 사진 형식: {other}")),
+        other => return Err(crate::t!("지원 안 하는 사진 형식: {other}", "Unsupported photo format: {other}")),
     }
     // 영상에서 뽑은 장은 촬영 정보가 없음
     if let Some(from) = exif_from {
@@ -498,13 +540,14 @@ fn save_cjxl(path: &Path, f: &Frame, s: &OutSettings, peak: Option<u32>) -> Resu
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("cjxl 를 실행할 수 없습니다: {e}"))?;
+        .map_err(|e| crate::t!("cjxl 를 실행할 수 없습니다: {e}", "Could not run cjxl: {e}"))?;
     let err = crate::read_stderr(&mut child);
-    let wrote = write_pfm(&mut child.stdin.take().ok_or("cjxl 입력 연결 실패")?, f.rgb, f.h, f.w);
+    let wrote =
+        write_pfm(&mut child.stdin.take().ok_or(tr("cjxl 입력 연결 실패", "Could not connect cjxl input"))?, f.rgb, f.h, f.w);
     let st = child.wait().map_err(|e| e.to_string())?;
     let err = err.join().unwrap_or_default();
     if !st.success() || wrote.is_err() {
-        return Err(format!("cjxl 실패: {}", String::from_utf8_lossy(&err)));
+        return Err(crate::t!("cjxl 실패: {}", "cjxl failed: {}", String::from_utf8_lossy(&err)));
     }
     Ok(())
 }

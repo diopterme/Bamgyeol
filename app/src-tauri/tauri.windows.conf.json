@@ -5,7 +5,8 @@
     "resources": {
       "../../build/app/pkg/vn-render.exe": "vn-render.exe",
       "../../build/app/pkg/libraw.dll": "libraw.dll",
-      "../../build/app/pkg/tools/": "tools/"
+      "../../build/app/pkg/tools/": "tools/",
+      "../../build/app/pkg/licenses/": "licenses/"
     }
   }
 }

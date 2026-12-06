@@ -8,6 +8,7 @@
 #include <stdexcept>
 
 #include "filters.h"
+#include "lang.h"
 #include "noise_profile.h"
 #include "stats.h"
 
@@ -70,7 +71,9 @@ void narrowRanks(const uint32_t* hist, int pass, std::vector<size_t>& rank, std:
       if (acc + h[d] > rank[j]) break;
       acc += h[d];
     }
-    if (d == nb) throw std::logic_error("GPU 순위 고르기: 순위가 표본 수보다 큼");
+    if (d == nb)
+      throw std::logic_error(
+          vn::tr("GPU 순위 고르기: 순위가 표본 수보다 큼", "GPU rank select: rank exceeds sample count"));
     rank[j] -= acc;
     prefix[j] |= uint32_t(d) << RANK_SHIFTS[pass];
   }

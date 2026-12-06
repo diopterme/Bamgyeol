@@ -4,6 +4,7 @@ import type { Settings } from "./api";
 import { InfoCard } from "./InfoCard";
 import { AlignPic } from "./helppics";
 import { KNOB_HELP } from "./helpknobs";
+import { t } from "./i18n";
 import { GROUPS, K, KNOBS, isChanged, toEngine, toUi, val, type Defaults, type Knob } from "./knobdefs";
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -77,7 +78,7 @@ export function WindowBox({ win, chroma }: { win: number; chroma: number }) {
       {Array.from({ length: 15 }, (_, j) => j - 7).map(i => (
         <i key={i} className={i === 0 ? "c" : Math.abs(i) <= half ? "w" : Math.abs(i) <= ch ? "cw" : ""} />
       ))}
-      <span>가운데 1장과 앞뒤 {half}장씩</span>
+      <span>{t(`가운데 1장과 앞뒤 ${half}장씩`, `Center frame plus ${half} on each side`)}</span>
     </div>
   );
 }
@@ -89,7 +90,7 @@ export function useInfo(text: ReactNode, pic?: ReactNode, title?: string) {
   const btn = (
     <button
       className={"ibtn" + (btnEl ? " on" : "")}
-      title="설명 보기"
+      title={t("설명 보기", "Show help")}
       aria-expanded={!!btnEl}
       onClick={e => {
         e.stopPropagation();
@@ -156,7 +157,7 @@ const CONTROLS: Record<Knob["t"], (p: CtlIn) => Ctl> = {
       head: (
         <>
           <span className="kv" style={OFF_STYLE}>
-            {isOn ? "켬" : "끔"}
+            {isOn ? t("켬", "On") : t("끔", "Off")}
           </span>
           <Toggle on={isOn} onClick={() => set(x.k, isOn ? off : on)} />
         </>
@@ -181,7 +182,7 @@ const CONTROLS: Record<Knob["t"], (p: CtlIn) => Ctl> = {
         <>
           {!isOn && (
             <span className="kv" style={OFF_STYLE}>
-              끔
+              {t("끔", "Off")}
             </span>
           )}
           <Toggle on={isOn} onClick={flip} />
@@ -197,16 +198,26 @@ const CONTROLS: Record<Knob["t"], (p: CtlIn) => Ctl> = {
     return {
       head: (
         <button className={"chk" + (auto ? " on" : "")} onClick={() => set(x.k, auto ? av : undefined)}>
-          자동
+          {t("자동", "Auto")}
         </button>
       ),
-      ctl: <Bar min={x.min!} max={x.max!} st={x.st!} value={u} label={auto ? `자동 (${f(u)})` : f(u)} disabled={auto} onChange={nv => set(x.k, nv)} />,
+      ctl: (
+        <Bar
+          min={x.min!}
+          max={x.max!}
+          st={x.st!}
+          value={u}
+          label={auto ? `${t("자동", "Auto")} (${f(u)})` : f(u)}
+          disabled={auto}
+          onChange={nv => set(x.k, nv)}
+        />
+      ),
     };
   },
   tri: ({ x, v, set, f }) => {
     const arr = v as number[];
     return {
-      ctl: ["고운", "중간", "굵은"].map((nm, j) => (
+      ctl: [t("고운", "Fine"), t("중간", "Medium"), t("굵은", "Coarse")].map((nm, j) => (
         <div className="tri" key={nm}>
           <span>{nm}</span>
           <Bar
@@ -237,10 +248,14 @@ export function KnobRow(p: RowProps) {
   const chg = isChanged(S, x.k) ? " chg" : "";
   // 이름 두 번 = 이 손잡이만 기본값
   const name = (
-    <span className="kname" title="이름을 두 번 누르면 기본값으로 돌아가요" onDoubleClick={() => set(x.k, undefined)}>
+    <span
+      className="kname"
+      title={t("이름을 두 번 누르면 기본값으로 돌아가요", "Double-click the name to reset to default")}
+      onDoubleClick={() => set(x.k, undefined)}
+    >
       {x.n}
       {x.cost && <span className="chip t">{x.cost}</span>}
-      {x.final && <span className="chip f">완성본만</span>}
+      {x.final && <span className="chip f">{t("완성본만", "Final only")}</span>}
       {ib}
     </span>
   );
@@ -273,10 +288,14 @@ export function KnobRow(p: RowProps) {
 const ALIGN_INFO = (
   <>
     <div>
-      카메라가 가만있으면 <b>별 정렬</b>을 골라요.
+      {t("카메라가 가만있으면 ", "If the camera is still, choose ")}
+      <b>{t("별 정렬", "Star align")}</b>
+      {t("을 골라요.", ".")}
     </div>
     <div>
-      구름, 나무, 카메라가 움직이면 <b>움직임 정렬</b>을 골라요. 조금 느려요.
+      {t("구름, 나무, 카메라가 움직이면 ", "If clouds, trees or the camera move, choose ")}
+      <b>{t("움직임 정렬", "Motion align")}</b>
+      {t("을 골라요. 조금 느려요.", ". A bit slower.")}
     </div>
   </>
 );
@@ -286,13 +305,13 @@ function AlignNone({ none, onClick }: { none: boolean; onClick: () => void }) {
   return (
     <div className="kn" data-row="align_none">
       <div className="kh">
-        <span className="kname">정렬 안 함</span>
+        <span className="kname">{t("정렬 안 함", "No alignment")}</span>
         <span className="kv" style={OFF_STYLE}>
-          {none ? "켬" : "끔"}
+          {none ? t("켬", "On") : t("끔", "Off")}
         </span>
         <Toggle on={none} onClick={onClick} />
       </div>
-      <div className="kl">맞추지 않고 그대로 겹쳐요. 별이 돌면 흐려져요</div>
+      <div className="kl">{t("맞추지 않고 그대로 겹쳐요. 별이 돌면 흐려져요", "Stacks without aligning. Stars blur as they turn")}</div>
     </div>
   );
 }
@@ -301,10 +320,11 @@ function AlignNone({ none, onClick }: { none: boolean; onClick: () => void }) {
 export function AlignKnobs({ S, D, set, lumaAuto }: Omit<RowProps, "x">) {
   const [more, setMore] = useState(false);
   const [last, setLast] = useState<unknown>("sky"); // 정렬 안 함을 끄면 돌아갈 방식
-  const [ib, ibox] = useInfo(ALIGN_INFO, <AlignPic />, "정렬은 겹칠 장을 서로 맞춰요");
+  const [ib, ibox] = useInfo(ALIGN_INFO, <AlignPic />, t("정렬은 겹칠 장을 서로 맞춰요", "Alignment lines up the frames to stack"));
   const a = val(S, D, "align");
   const none = a === "none";
-  const detail = KNOBS.filter(x => x.g === "align" && !x.easy && !hiddenPair(x, S, D));
+  // 하늘 움직임은 ② 하늘 확인 칸에 재기 단추와 같이(SkyStep)
+  const detail = KNOBS.filter(x => x.g === "align" && !x.easy && x.k !== "sky_hold" && !hiddenPair(x, S, D));
   const flipNone = () => {
     if (none) set("align", last);
     else {
@@ -315,17 +335,19 @@ export function AlignKnobs({ S, D, set, lumaAuto }: Omit<RowProps, "x">) {
   return (
     <div className="step">
       <h4>
-        <b className="no">1</b>정렬 방법 고르기{ib}
+        <b className="no">1</b>
+        {t("정렬 방법 고르기", "Choose alignment")}
+        {ib}
       </h4>
       {ibox}
       <div className={"kn" + (isChanged(S, "align") ? " chg" : "")} data-row="align">
         <div className="kc">
           <Seg items={K.align.o!} value={none ? null : a} disabled={none} onChange={v => set("align", v)} />
         </div>
-        <div className="kl">{none ? "정렬 안 함(세부에서 켬)" : K.align.lv!(a)}</div>
+        <div className="kl">{none ? t("정렬 안 함(세부에서 켬)", "No alignment (turned on in details)") : K.align.lv!(a)}</div>
       </div>
       <button className="mb" onClick={() => setMore(!more)}>
-        {more ? "▾" : "▸"} 세부 {detail.length + 1}개
+        {more ? "▾" : "▸"} {t(`세부 ${detail.length + 1}개`, `${detail.length + 1} details`)}
       </button>
       {more && (
         <div className="more">
@@ -342,10 +364,15 @@ export function AlignKnobs({ S, D, set, lumaAuto }: Omit<RowProps, "x">) {
 const KIND_INFO = (
   <>
     <div>
-      <b>노이즈 지우기</b>는 노이즈만 지운 영상이나 사진을 만들어요.
+      <b>{t("노이즈 지우기", "Remove noise")}</b>
+      {t("는 노이즈만 지운 영상이나 사진을 만들어요.", " makes a video or photos with only the noise removed.")}
     </div>
     <div>
-      <b>별 궤적</b>은 별이 지나간 자리를 선으로 남겨요. 노이즈를 지운 결과를 처음부터 쌓아 만들어요. 완성본과 궤적이 같이 나와요.
+      <b>{t("별 궤적", "Star trails")}</b>
+      {t(
+        "은 별이 지나간 자리를 선으로 남겨요. 노이즈를 지운 결과를 처음부터 쌓아 만들어요. 완성본과 궤적이 같이 나와요.",
+        " leaves lines where the stars passed. Builds up the noise-free result from the start. You get both the final output and the trails.",
+      )}
     </div>
   </>
 );
@@ -363,14 +390,17 @@ type TrailProps = {
 function TrailTail({ trails, trailN, set }: Pick<TrailProps, "trails" | "trailN" | "set">) {
   return (
     <Kn
-      name="궤적 꼬리 길이"
-      info="영상이면 둘 중에 골라요. 전부는 처음부터 궤적을 다 남겨요. 최근 N장은 지나간 궤적이 N장 동안 서서히 사라져요. 사진 한 장 결과는 늘 전부 쌓아요."
+      name={t("궤적 꼬리 길이", "Trail length")}
+      info={t(
+        "영상이면 둘 중에 골라요. 전부는 처음부터 궤적을 다 남겨요. 최근 N장은 지나간 궤적이 N장 동안 서서히 사라져요. 사진 한 장 결과는 늘 전부 쌓아요.",
+        "For video, pick one. All keeps every trail from the start. Last N frames fades past trails over N frames. A single still result always stacks everything.",
+      )}
     >
       <div className="kc">
         <Seg
           items={[
-            ["전부", "all"],
-            ["최근 N장", "n"],
+            [t("전부", "All"), "all"],
+            [t("최근 N장", "Last N frames"), "n"],
           ]}
           value={trails === "all" ? "all" : "n"}
           onChange={v => set(v === "all" ? "all" : trailN)}
@@ -378,7 +408,7 @@ function TrailTail({ trails, trailN, set }: Pick<TrailProps, "trails" | "trailN"
       </div>
       {trails !== "all" && (
         <div className="kc">
-          <Bar min={5} max={300} st={5} value={trailN} label={`최근 ${trailN}장`} onChange={n => set(n, n)} />
+          <Bar min={5} max={300} st={5} value={trailN} label={t(`최근 ${trailN}장`, `Last ${trailN} frames`)} onChange={n => set(n, n)} />
         </div>
       )}
     </Kn>
@@ -389,12 +419,12 @@ function TrailTail({ trails, trailN, set }: Pick<TrailProps, "trails" | "trailN"
 export function TrailKnobs({ trails, trailN, set, photo, gap, setGap }: TrailProps) {
   const kind = trails !== null ? "trails" : "clean";
   const items: [string, string][] = [
-    ["노이즈 지우기", "clean"],
-    ["별 궤적", "trails"],
+    [t("노이즈 지우기", "Remove noise"), "clean"],
+    [t("별 궤적", "Star trails"), "trails"],
   ];
   return (
     <>
-      <Kn name="결과 종류" info={KIND_INFO}>
+      <Kn name={t("결과 종류", "Result type")} info={KIND_INFO}>
         <div className="kc">
           <Seg items={items} value={kind} onChange={v => set(v === "trails" ? "all" : null)} />
         </div>
@@ -402,12 +432,15 @@ export function TrailKnobs({ trails, trailN, set, photo, gap, setGap }: TrailPro
       {kind === "trails" && <TrailTail trails={trails} trailN={trailN} set={set} />}
       {kind === "trails" && photo && (
         <Kn
-          name="끊긴 궤적 잇기"
-          info="사진 사이 빈 시간 때문에 점선처럼 끊긴 별 궤적을 이어요. 하늘만 잇고 땅 불빛은 그대로 둬요. 카메라가 움직이는 묶음은 잇지 않아요."
+          name={t("끊긴 궤적 잇기", "Join broken trails")}
+          info={t(
+            "사진 사이 빈 시간 때문에 점선처럼 끊긴 별 궤적을 이어요. 하늘만 잇고 땅 불빛은 그대로 둬요. 카메라가 움직이는 묶음은 잇지 않아요.",
+            "Joins star trails broken into dashes by the gaps between photos. Joins only the sky and leaves ground lights as they are. Sequences with camera movement are not joined.",
+          )}
           head={
             <>
               <span className="kv" style={OFF_STYLE}>
-                {gap ? "켬" : "끔"}
+                {gap ? t("켬", "On") : t("끔", "Off")}
               </span>
               <Toggle on={gap} onClick={() => setGap(!gap)} />
             </>
@@ -439,9 +472,13 @@ function Kn({ name, info, head, children }: { name: string; info: ReactNode; hea
 /** 접힌 서랍 머리 한 줄: 앞 손잡이 지금 값 */
 function drawerSum(rows: Knob[], S: Settings, D: Defaults) {
   const bits = rows.flatMap(x =>
-    x.t === "auto" ? [`다듬기 ${isChanged(S, x.k) ? (val(S, D, x.k) as number).toFixed(1) : "자동"}`] : x.sm ? [x.sm(val(S, D, x.k))] : [],
+    x.t === "auto"
+      ? [`${t("다듬기", "Smoothing")} ${isChanged(S, x.k) ? (val(S, D, x.k) as number).toFixed(1) : t("자동", "auto")}`]
+      : x.sm
+        ? [x.sm(val(S, D, x.k))]
+        : [],
   );
-  return bits.join(" · ") || (rows.some(x => isChanged(S, x.k)) ? "" : "모두 기본값");
+  return bits.join(" · ") || (rows.some(x => isChanged(S, x.k)) ? "" : t("모두 기본값", "All default"));
 }
 
 /** 세부 무리 제목은 무리가 바뀌는 줄 위에만 */
@@ -461,7 +498,7 @@ function DrawerMore({ detail, ...row }: Omit<RowProps, "x"> & { detail: Knob[] }
     <div className="more">
       {detail.map((x, i) => (
         <div key={x.k}>
-          {heads[i] ? <div className="subh">{x.sub} 세부</div> : null}
+          {heads[i] ? <div className="subh">{t(`${x.sub} 세부`, `${x.sub} details`)}</div> : null}
           <KnobRow x={x} {...row} />
         </div>
       ))}
@@ -501,10 +538,10 @@ function Drawer({ g, gi, isOpen, flip, more, flipMore, ...row }: DrawerProps) {
           {front.map(x => (
             <KnobRow key={x.k} x={x} {...row} />
           ))}
-          {!front.length && !more && <div className="kl">여기는 모두 기본값으로 둬도 돼요</div>}
+          {!front.length && !more && <div className="kl">{t("여기는 모두 기본값으로 둬도 돼요", "These can all stay at default")}</div>}
           {detail.length > 0 && (
             <button className="mb" onClick={flipMore}>
-              {more ? "▾" : "▸"} 세부 {detail.length}개
+              {more ? "▾" : "▸"} {t(`세부 ${detail.length}개`, `${detail.length} details`)}
             </button>
           )}
           {more && <DrawerMore detail={detail} {...row} />}

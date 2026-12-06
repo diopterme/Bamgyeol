@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "gpu/gpu.h"
+#include "lang.h"
 #include "noise_profile.h"
 #include "parallel.h"
 #include "stack.h"
@@ -117,7 +118,8 @@ class BinnedGuide {
         xp.push_back(k);
         fp.push_back(got[k]);
       }
-    if (xp.empty()) throw std::invalid_argument("노이즈를 잴 픽셀이 모자랍니다");
+    if (xp.empty())
+      throw std::invalid_argument(vn::tr("노이즈를 잴 픽셀이 모자랍니다", "Not enough pixels to measure noise"));
     std::vector<double> filled(ST_BINS);
     for (int k = 0; k < ST_BINS; ++k) filled[k] = interp(k, xp, fp);
     return filled;

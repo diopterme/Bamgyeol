@@ -4,6 +4,7 @@ use std::path::Path;
 use std::process::{Child, ChildStdin, Stdio};
 
 use crate::engine::{CodeScale, Result};
+use crate::lang::tr;
 use crate::{read_stderr, tool_error_tail};
 
 mod write;
@@ -72,26 +73,30 @@ pub fn info_from_arg(path: &str, text: &str) -> Option<MediaInfo> {
 
 pub fn probe_video(path: &str) -> Result<MediaInfo> {
     if !Path::new(path).is_file() {
-        return Err(format!("영상 파일이 없습니다: {path}"));
+        return Err(crate::t!("영상 파일이 없습니다: {path}", "Video file not found: {path}"));
     }
     let out = crate::command("ffprobe")
         .args(["-v", "error", "-select_streams", "v:0", "-show_streams", "-count_packets", "-of", "json", path])
         .output()
-        .map_err(|e| format!("ffprobe 를 실행할 수 없습니다: {e}"))?;
+        .map_err(|e| crate::t!("ffprobe 를 실행할 수 없습니다: {e}", "Could not run ffprobe: {e}"))?;
     if !out.status.success() {
-        return Err(format!("ffprobe 실패({}): {}", out.status, tool_error_tail(&out.stderr, 400)));
+        return Err(crate::t!("ffprobe 실패({}): {}", "ffprobe failed ({}): {}", out.status, tool_error_tail(&out.stderr, 400)));
     }
-    let v: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|e| format!("ffprobe 결과를 못 읽음: {e}"))?;
-    let s = v["streams"].get(0).ok_or("영상 줄기가 없습니다")?;
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout)
+        .map_err(|e| crate::t!("ffprobe 결과를 못 읽음: {e}", "Could not read ffprobe output: {e}"))?;
+    let s = v["streams"].get(0).ok_or(tr("영상 줄기가 없습니다", "No video stream"))?;
     let text = |k: &str| s[k].as_str().unwrap_or("").to_string();
     let rate = text("r_frame_rate");
-    let (num, den) = rate.split_once('/').ok_or("영상 속도를 못 읽음")?;
-    let (num, den): (f64, f64) = (num.parse().map_err(|_| "영상 속도")?, den.parse().map_err(|_| "영상 속도")?);
+    let (num, den) = rate.split_once('/').ok_or(tr("영상 속도를 못 읽음", "Could not read the video frame rate"))?;
+    let (num, den): (f64, f64) = (
+        num.parse().map_err(|_| tr("영상 속도", "video frame rate"))?,
+        den.parse().map_err(|_| tr("영상 속도", "video frame rate"))?,
+    );
     let (primaries, transfer, matrix, untagged) = color_tags(&text);
     let frames = frame_count(&text, num / den)?;
     Ok(MediaInfo {
-        width: s["width"].as_u64().ok_or("폭")? as usize,
-        height: s["height"].as_u64().ok_or("높이")? as usize,
+        width: s["width"].as_u64().ok_or(tr("폭", "width"))? as usize,
+        height: s["height"].as_u64().ok_or(tr("높이", "height"))? as usize,
         fps: num / den,
         fps_str: rate.clone(),
         frames,
@@ -143,9 +148,11 @@ fn frame_count(text: &dyn Fn(&str) -> String, rate: f64) -> Result<usize> {
     // 조용히 다른 장이 섞임 → 막음.
     // ponytail: 막기만 함, 시각표(ffprobe 패킷 pts)로 찾게 하면 풀 수 있음
     if avg > 0.0 && (rate - avg).abs() / rate > VFR_TOLERANCE {
-        return Err(format!(
+        return Err(crate::t!(
             "장 속도가 바뀌는 영상(가변 속도, 최대 {rate:.2}·평균 {avg:.2}장/초)은 아직 못 엽니다: 고정 속도로 바꿔 주세요 \
-                            (예: ffmpeg -i 원본 -fps_mode cfr -r {avg:.0} -c:v prores_ks 새파일.mov)"
+                            (예: ffmpeg -i 원본 -fps_mode cfr -r {avg:.0} -c:v prores_ks 새파일.mov)",
+            "Videos with a changing frame rate (variable, max {rate:.2}, average {avg:.2} fps) cannot be opened yet: convert to a fixed rate \
+                            (e.g. ffmpeg -i source -fps_mode cfr -r {avg:.0} -c:v prores_ks new.mov)"
         ));
     }
     let by_time = text("duration").parse::<f64>().ok().filter(|d| *d > 0.0).map(|d| (d * rate.max(avg) + 1e-3).floor() as usize);
@@ -258,12 +265,12 @@ fn read_batch(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("ffmpeg 를 실행할 수 없습니다: {e}"))?;
+        .map_err(|e| crate::t!("ffmpeg 를 실행할 수 없습니다: {e}", "Could not run ffmpeg: {e}"))?;
     let err_thread = read_stderr(&mut child);
     let wide = info.bits != 8;
     let n = w * h * 3;
     let mut buf = vec![0u8; n * if wide { 2 } else { 1 }];
-    let mut out = child.stdout.take().ok_or("ffmpeg 출력 연결 실패")?;
+    let mut out = child.stdout.take().ok_or(tr("ffmpeg 출력 연결 실패", "Could not connect ffmpeg output"))?;
     let mut got = 0;
     let mut res = Ok(());
     while got < count {
@@ -290,7 +297,7 @@ fn read_batch(
     let err = err_thread.join().unwrap_or_default();
     res?;
     if !st.success() {
-        return Err(format!("ffmpeg 읽기 실패: {}", tool_error_tail(&err, 400)));
+        return Err(crate::t!("ffmpeg 읽기 실패: {}", "ffmpeg read failed: {}", tool_error_tail(&err, 400)));
     }
     Ok(got)
 }
@@ -310,20 +317,27 @@ impl Pipe {
             .stdin(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|e| format!("ffmpeg 를 실행할 수 없습니다: {e}"))?;
+            .map_err(|e| crate::t!("ffmpeg 를 실행할 수 없습니다: {e}", "Could not run ffmpeg: {e}"))?;
         let err = read_stderr(&mut child);
         let stdin = child.stdin.take();
         Ok(Pipe { child, stdin, err: Some(err), what })
     }
 
     pub fn write(&mut self, bytes: &[u8]) -> Result<()> {
-        let Some(stdin) = self.stdin.as_mut() else { return Err(format!("{} 쓰기 실패: 앞서 끊김", self.what)) };
+        let Some(stdin) = self.stdin.as_mut() else {
+            return Err(crate::t!("{} 쓰기 실패: 앞서 끊김", "{} write failed: connection closed earlier", self.what));
+        };
         let Err(e) = stdin.write_all(bytes) else { return Ok(()) };
         // ffmpeg 가 먼저 죽어 관이 끊김 → 그 까닭(디스크 가득 등)을 붙임(disk::is_full_text 가 알아보게)
         drop(self.stdin.take());
         let _ = self.child.wait();
         let err = self.err.take().and_then(|h| h.join().ok()).unwrap_or_default();
-        Err(format!("{} 쓰기 실패: {e} — ffmpeg: {}", self.what, tool_error_tail(&err, 400)))
+        Err(crate::t!(
+            "{} 쓰기 실패: {e} — ffmpeg: {}",
+            "{} write failed: {e}. ffmpeg: {}",
+            self.what,
+            tool_error_tail(&err, 400)
+        ))
     }
 
     pub fn close(mut self) -> Result<()> {
@@ -331,7 +345,7 @@ impl Pipe {
         let st = self.child.wait().map_err(|e| e.to_string())?;
         let err = self.err.take().and_then(|h| h.join().ok()).unwrap_or_default();
         if !st.success() {
-            return Err(format!("ffmpeg {} 실패: {}", self.what, tool_error_tail(&err, 400)));
+            return Err(crate::t!("ffmpeg {} 실패: {}", "ffmpeg {} failed: {}", self.what, tool_error_tail(&err, 400)));
         }
         Ok(())
     }

@@ -22,7 +22,9 @@ pub fn encode(lin: &[f32], h: usize, w: usize) -> Result<Vec<u8>, String> {
     static SEQ: AtomicUsize = AtomicUsize::new(0);
     let out =
         std::env::temp_dir().join(format!("bamgyeol_pv_{}_{}.avif", std::process::id(), SEQ.fetch_add(1, Ordering::Relaxed)));
-    let res = run_ffmpeg(&raw, h, w, &out).and_then(|_| std::fs::read(&out).map_err(|e| format!("HDR 미리보기 읽기 실패: {e}")));
+    let res = run_ffmpeg(&raw, h, w, &out).and_then(|_| {
+        std::fs::read(&out).map_err(|e| vn::t!("HDR 미리보기 읽기 실패: {e}", "Couldn't read the HDR preview: {e}"))
+    });
     let _ = std::fs::remove_file(&out);
     res
 }
@@ -60,13 +62,13 @@ fn run_ffmpeg(raw: &[u8], h: usize, w: usize, out: &std::path::Path) -> Result<(
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("HDR 미리보기 만들기(ffmpeg) 실행 실패: {e}"))?;
+        .map_err(|e| vn::t!("HDR 미리보기 만들기(ffmpeg) 실행 실패: {e}", "Couldn't run ffmpeg for the HDR preview: {e}"))?;
     let wrote = c.stdin.take().unwrap().write_all(raw);
     let o = c.wait_with_output().map_err(|e| e.to_string())?;
     if !o.status.success() || wrote.is_err() {
         let msg = String::from_utf8_lossy(&o.stderr);
         let msg = msg.lines().filter(|l| !l.starts_with("Svt")).collect::<Vec<_>>().join(" ");
-        return Err(format!("HDR 미리보기 만들기 실패: {msg}"));
+        return Err(vn::t!("HDR 미리보기 만들기 실패: {msg}", "Couldn't make the HDR preview: {msg}"));
     }
     Ok(())
 }

@@ -7,29 +7,56 @@ import type { Ctx } from "../App";
 import { Icon } from "../icons";
 import { ScanAll } from "../Timeline";
 import { useDismiss } from "../util";
+import { KO, t } from "../i18n";
 
-export const TONE: Record<string, string> = { pq: "HDR (PQ)", hlg: "HDR (HLG)", sdr: "일반 밝기" };
-export const GAMUT: Record<string, string> = { bt2020: "아주 넓은 색 (BT.2020)", p3: "넓은 색 (P3)", bt709: "일반 색 (BT.709)" };
-const KIND: Record<string, string> = { video: "영상", photo: "사진 묶음", raw: "RAW 사진 묶음" };
-const UNTAG: Record<string, string> = { primaries: "색 범위", transfer: "밝기 방식", matrix: "색 변환" };
+export const TONE: Record<string, string> = { pq: "HDR (PQ)", hlg: "HDR (HLG)", sdr: t("일반 밝기", "SDR") };
+export const GAMUT: Record<string, string> = {
+  bt2020: t("아주 넓은 색 (BT.2020)", "Very wide color (BT.2020)"),
+  p3: t("넓은 색 (P3)", "Wide color (P3)"),
+  bt709: t("일반 색 (BT.709)", "Standard color (BT.709)"),
+};
+const KIND: Record<string, string> = {
+  video: t("영상", "Video"),
+  photo: t("사진 묶음", "Photo sequence"),
+  raw: t("RAW 사진 묶음", "RAW photo sequence"),
+};
+const UNTAG: Record<string, string> = {
+  primaries: t("색 범위", "color primaries"),
+  transfer: t("밝기 방식", "transfer"),
+  matrix: t("색 변환", "color matrix"),
+};
 
 // 뒤쪽이 보내는 차례대로(session.rs build): [단계, 이름, 쉬운 설명]
 const STEPS: [string, string, string][] = [
-  ["probe", "파일 살펴보기", "크기와 장 수, 색을 읽고 가운데 장을 꺼내요"],
-  ["luma", "보는 장 근처 읽기", "가운데 장 앞뒤를 작게 풀어 밝기를 재요. 이 단계가 가장 오래 걸려요"],
-  ["sky", "하늘과 땅 나누기", "별이 도는 하늘과 멈춘 땅을 갈라요"],
-  ["flicker", "깜빡임 재기", "장마다 밝기가 튀는 정도를 재요"],
+  [
+    "probe",
+    t("파일 살펴보기", "Read file info"),
+    t("크기와 장 수, 색을 읽고 가운데 장을 꺼내요", "Reads size, frame count and color, then pulls out the middle frame"),
+  ],
+  [
+    "luma",
+    t("보는 장 근처 읽기", "Read frames near the view"),
+    t(
+      "가운데 장 앞뒤를 작게 풀어 밝기를 재요. 이 단계가 가장 오래 걸려요",
+      "Decodes small copies of the frames around the middle one to measure brightness. This step takes longest",
+    ),
+  ],
+  ["sky", t("하늘과 땅 나누기", "Separate sky and ground"), t("별이 도는 하늘과 멈춘 땅을 갈라요", "Splits the turning, starry sky from the still ground")],
+  ["flicker", t("깜빡임 재기", "Measure flicker"), t("장마다 밝기가 튀는 정도를 재요", "Measures how much brightness jumps from frame to frame")],
 ];
 const COUNTDOWN = 3; // 다 열린 뒤 이만큼 세고 미리보기로(무엇을 열었는지 볼 틈)
 
 function ago(ms: number) {
   const m = (Date.now() - ms) / 60000;
-  if (m < 60) return "방금";
-  if (m < 60 * 24) return `${Math.round(m / 60)}시간 전`;
-  return `${Math.round(m / 60 / 24)}일 전`;
+  if (m < 60) return t("방금", "just now");
+  if (m < 60 * 24) return t(`${Math.round(m / 60)}시간 전`, `${Math.round(m / 60)} h ago`);
+  return t(`${Math.round(m / 60 / 24)}일 전`, `${Math.round(m / 60 / 24)} days ago`);
 }
 
-const sec = (ms: number) => `${Math.max(0, ms / 1000).toFixed(1)}초`;
+const sec = (ms: number) => {
+  const s = Math.max(0, ms / 1000).toFixed(1);
+  return t(`${s}초`, `${s} s`);
+};
 
 /** 끌어 놓는 칸(열면 위쪽 띠로 접힘) + 파일·폴더 고르기 단추 */
 function Drop({ opened, over, openPath }: { opened: boolean; over: boolean; openPath: (p: string) => void }) {
@@ -39,18 +66,31 @@ function Drop({ opened, over, openPath }: { opened: boolean; over: boolean; open
   };
   return (
     <div className={"drop" + (opened ? " slim" : "") + (over ? " over" : "")}>
-      {!opened && <div className="big">{REMOTE ? "서버에 있는 영상 파일이나 사진 폴더를 고르세요" : "영상 파일이나 사진 폴더를 끌어 놓으세요"}</div>}
+      {!opened && (
+        <div className="big">
+          {REMOTE
+            ? t("서버에 있는 영상 파일이나 사진 폴더를 고르세요", "Choose a video file or photo folder on the server")
+            : t("영상 파일이나 사진 폴더를 끌어 놓으세요", "Drop a video file or photo folder here")}
+        </div>
+      )}
       <div className="row">
         <button className={"btn" + (opened ? "" : " pri")} onClick={() => open(false)}>
           <Icon name="open" />
-          영상 파일 고르기
+          {t("영상 파일 고르기", "Choose video file")}
         </button>
         <button className="btn" onClick={() => open(true)}>
           <Icon name="open" />
-          사진 폴더 고르기
+          {t("사진 폴더 고르기", "Choose photo folder")}
         </button>
       </div>
-      {!opened && <div className="small">영상: ProRes·HEVC·H.264 등 · 사진 묶음: JXL·TIFF·PNG·JPG·HEIC·AVIF·RAW 가 든 폴더</div>}
+      {!opened && (
+        <div className="small">
+          {t(
+            "영상: ProRes·HEVC·H.264 등 · 사진 묶음: JXL·TIFF·PNG·JPG·HEIC·AVIF·RAW 가 든 폴더",
+            "Video: ProRes, HEVC, H.264 and more · Photo sequence: a folder of JXL, TIFF, PNG, JPG, HEIC, AVIF or RAW",
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -58,8 +98,8 @@ function Drop({ opened, over, openPath }: { opened: boolean; over: boolean; open
 function Recent({ c }: { c: Ctx }) {
   return (
     <div className="card recent">
-      <h4>최근 연 것</h4>
-      {c.prefs.recent.length === 0 && <div className="sub">없음</div>}
+      <h4>{t("최근 연 것", "Recent")}</h4>
+      {c.prefs.recent.length === 0 && <div className="sub">{t("없음", "None")}</div>}
       {c.prefs.recent.map(r => (
         <button key={r.path} onClick={() => c.openPath(r.path)} title={r.path}>
           <b>{r.name}</b>
@@ -107,7 +147,7 @@ function Opened({ c, loading, recent }: { c: Ctx; loading: boolean; recent: Reac
         {loading ? (
           <div className="row">
             <button className="btn stop" onClick={c.closeSource}>
-              ■ 그만두기 (Esc)
+              {t("■ 그만두기 (Esc)", "■ Cancel (Esc)")}
             </button>
           </div>
         ) : (
@@ -190,16 +230,16 @@ function Picture({ c }: { c: Ctx }) {
     <div className="pic" ref={box}>
       <div className="picin" style={{ width: iw * s, height: ih * s }}>
         <canvas ref={cv} style={{ display: pic ? "block" : "none" }} />
-        {!pic && <div className="wait">{c.scan?.step === "error" ? "그림 없음" : "가운데 장 꺼내는 중…"}</div>}
-        {info && (
-          <span className="nm">
-            {info.name}, {KIND[info.kind]} {info.frames}장
-          </span>
+        {!pic && (
+          <div className="wait">{c.scan?.step === "error" ? t("그림 없음", "No picture") : t("가운데 장 꺼내는 중…", "Pulling out the middle frame…")}</div>
         )}
-        {info && <span className="at">가운데 장 {mid + 1}번째</span>}
+        {info && (
+          <span className="nm">{KO ? `${info.name}, ${KIND[info.kind]} ${info.frames}장` : `${info.name}, ${KIND[info.kind]}, ${info.frames} frames`}</span>
+        )}
+        {info && <span className="at">{t(`가운데 장 ${mid + 1}번째`, `Middle frame: #${mid + 1}`)}</span>}
         {info && (c.scan?.step === "ready" || c.scan?.step === "error") && (
           <button className="x" onClick={c.closeSource}>
-            ✕ 닫기
+            {t("✕ 닫기", "✕ Close")}
           </button>
         )}
       </div>
@@ -212,35 +252,41 @@ function InfoCard({ c }: { c: Ctx }) {
   if (!info)
     return (
       <div className="card">
-        <h4>열린 원본</h4>
-        <div className="sub">파일 살펴보는 중…</div>
+        <h4>{t("열린 원본", "Opened source")}</h4>
+        <div className="sub">{t("파일 살펴보는 중…", "Reading file info…")}</div>
       </div>
     );
+  const untagged = info.untagged.map(u => UNTAG[u] ?? u).join(", ");
   return (
     <div className="card">
-      <h4>열린 원본</h4>
+      <h4>{t("열린 원본", "Opened source")}</h4>
       <dl className="kv2">
-        <dt>이름</dt>
+        <dt>{t("이름", "Name")}</dt>
         <dd>{info.name}</dd>
-        <dt>종류</dt>
+        <dt>{t("종류", "Type")}</dt>
         <dd>
           {KIND[info.kind]}
           {info.kind !== "video" ? ` · ${info.format.toUpperCase()}` : ""}
         </dd>
-        <dt>크기</dt>
+        <dt>{t("크기", "Size")}</dt>
         <dd>
-          {info.width}×{info.height}, {info.frames}장{info.kind === "video" ? `, ${info.fps.toFixed(2).replace(/\.00$/, "")}장/초` : ""}
+          {info.width}×{info.height}, {t(`${info.frames}장`, `${info.frames} frames`)}
+          {info.kind === "video" ? `, ${info.fps.toFixed(2).replace(/\.00$/, "")}${t("장/초", " fps")}` : ""}
         </dd>
-        <dt>비트</dt>
-        <dd>{info.bits}비트</dd>
-        <dt>밝기·색</dt>
+        <dt>{t("비트", "Bit depth")}</dt>
+        <dd>{t(`${info.bits}비트`, `${info.bits}-bit`)}</dd>
+        <dt>{t("밝기·색", "Brightness · color")}</dt>
         <dd>
           {TONE[info.transfer] ?? info.transfer}, {GAMUT[info.primaries] ?? info.primaries}
         </dd>
       </dl>
       {info.untagged.length > 0 && (
         <div className="warnline">
-          <span>원본에 {info.untagged.map(u => UNTAG[u] ?? u).join(", ")} 표시가 없어요. 일반 색과 일반 밝기로 보고 저장해요</span>
+          <span>
+            {KO
+              ? `원본에 ${untagged} 표시가 없어요. 일반 색과 일반 밝기로 보고 저장해요`
+              : `The source has no ${untagged} tag. It is read and saved as standard color and SDR`}
+          </span>
         </div>
       )}
     </div>
@@ -248,6 +294,8 @@ function InfoCard({ c }: { c: Ctx }) {
 }
 
 /** 여는 동안: 단계 목록(끝난 것 ✔·걸린 시간, 지금 것 ●·설명·장 수) + 전체 막대 + 지난 시간·이 단계 남은 시간 */
+const leftText = (s: number) => t(`이 단계 남은 시간 약 ${s}초`, `About ${s} s left in this step`);
+
 function Progress({ c }: { c: Ctx }) {
   const scan = c.scan!;
   const [now, setNow] = useState(() => Date.now());
@@ -264,16 +312,16 @@ function Progress({ c }: { c: Ctx }) {
   const lumaLeft = cur === 1 && done >= 2 ? ((now - startOf(1)) / done) * (total - done) : null;
   return (
     <div className="card">
-      <h4>여는 중 {Math.round(pct)}%</h4>
+      <h4>{t(`여는 중 ${Math.round(pct)}%`, `Opening ${Math.round(pct)}%`)}</h4>
       {STEPS.map(([id, name, say], i) => {
         const st = i < cur ? "ok" : i === cur ? "run" : "";
         return (
           <div key={id} className={"ost " + st}>
             <i>{st === "ok" ? "✔" : st === "run" ? "●" : "○"}</i>
-            <b>{id === "luma" && total ? `보는 장 근처 ${total}장 읽기` : name}</b>
+            <b>{id === "luma" && total ? t(`보는 장 근처 ${total}장 읽기`, `Read ${total} frames near the view`) : name}</b>
             {id === "luma" && st === "run" && total > 0 && (
               <u>
-                {done} / {total}장
+                {done} / {t(`${total}장`, `${total} frames`)}
               </u>
             )}
             {st === "ok" && <span className="sub">{sec(startOf(i + 1) - startOf(i))}</span>}
@@ -285,8 +333,8 @@ function Progress({ c }: { c: Ctx }) {
         <i style={{ width: pct + "%" }} />
       </div>
       <div className="otm">
-        <span>지난 시간 {sec(now - t0)}</span>
-        <span>{cur === 1 ? (lumaLeft === null ? "남은 시간 재는 중" : `이 단계 남은 시간 약 ${Math.max(1, Math.ceil(lumaLeft / 1000))}초`) : ""}</span>
+        <span>{t(`지난 시간 ${sec(now - t0)}`, `Elapsed ${sec(now - t0)}`)}</span>
+        <span>{cur === 1 ? (lumaLeft === null ? t("남은 시간 재는 중", "Estimating time left") : leftText(Math.max(1, Math.ceil(lumaLeft / 1000)))) : ""}</span>
       </div>
     </div>
   );
@@ -324,15 +372,16 @@ function QueueMenu({ c, menu, setMenu }: { c: Ctx; menu: boolean; setMenu: (m: b
     <div className="menu" ref={box}>
       <button className="btn" onClick={() => setMenu(!menu)}>
         <Icon name="send" />
-        바로 작업 줄에 ▾
+        {t("바로 작업 줄에 ▾", "Add to queue now ▾")}
       </button>
       {menu && (
         <div className="dd" onMouseLeave={() => setMenu(false)}>
-          <button onClick={add(c.A)}>지난 설정으로</button>
+          <button onClick={add(c.A)}>{t("지난 설정으로", "With last settings")}</button>
           {c.prefs.presets.length > 0 && <div className="sep" />}
           {c.prefs.presets.map(p => (
             <button key={p.name} onClick={add(p.settings)}>
-              내 설정: {p.name}
+              {t("내 설정: ", "My settings: ")}
+              {p.name}
             </button>
           ))}
         </div>
@@ -350,23 +399,28 @@ function Done({ c }: { c: Ctx }) {
     <>
       <div className="oban">
         <span>
-          ✔ 다 열었어요
-          {left !== null && (
-            <>
-              . <b>{left}초 뒤</b> 정렬로 넘어가요
-            </>
-          )}
+          {t("✔ 다 열었어요", "✔ Opened")}
+          {left !== null &&
+            (KO ? (
+              <>
+                . <b>{left}초 뒤</b> 정렬로 넘어가요
+              </>
+            ) : (
+              <>
+                . Moving to Align in <b>{left} s</b>
+              </>
+            ))}
         </span>
         {left !== null && (
           <button className="btn sm" onClick={() => setLeft(null)}>
-            여기 머물기
+            {t("여기 머물기", "Stay here")}
           </button>
         )}
       </div>
       <div className="row" style={{ flexWrap: "wrap" }}>
         <button className="btn pri" onClick={() => c.setTab("prep")}>
           <Icon name="prep" />
-          정렬로
+          {t("정렬로", "Go to Align")}
         </button>
         <QueueMenu c={c} menu={menu} setMenu={setMenu} />
       </div>

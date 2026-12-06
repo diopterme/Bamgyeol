@@ -34,10 +34,15 @@ pub fn noise_fix(st: &Ctx, data: Option<Vec<f64>>) -> Res<()> {
 /// 서버 모드에선 같은 망 누구나 부르므로 .json 만 씀(저장 창도 .json 만 고름)
 pub fn noise_write(st: &Ctx, data: Vec<f64>, meta: Value, path: Option<String>) -> Res<String> {
     if data.len() != engine::profile_len() {
-        return Err("노이즈 기록 크기가 다릅니다".into());
+        return Err(vn::lang::tr("노이즈 기록 크기가 다릅니다", "The noise record has a different size").into());
     }
     let path = match path {
-        Some(p) if !is_json(&p) => return Err(format!("{p}: 노이즈 기록은 .json 파일로만 저장합니다")),
+        Some(p) if !is_json(&p) => {
+            return Err(vn::t!(
+                "{p}: 노이즈 기록은 .json 파일로만 저장합니다",
+                "{p}: noise records can only be saved as .json files"
+            ))
+        }
         Some(p) => std::path::PathBuf::from(p),
         None => {
             let dir = st.data.join("noise");
@@ -58,7 +63,8 @@ fn is_json(path: &str) -> bool {
 /// JSON 파일 → 기록(검사)
 pub fn noise_read(path: String) -> Res<Value> {
     let b = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
-    let v: Value = serde_json::from_slice(&b).map_err(|e| format!("노이즈 기록 형식 오류: {e}"))?;
+    let v: Value =
+        serde_json::from_slice(&b).map_err(|e| vn::t!("노이즈 기록 형식 오류: {e}", "Noise record format error: {e}"))?;
     Ok(json!({"data": engine::profiles_from_json(&v)?, "meta": v["meta"]}))
 }
 

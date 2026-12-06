@@ -54,7 +54,7 @@ pub fn job_move(st: &Ctx, id: u64, to: usize) -> Res<()> {
 /// 서버 모드에선 같은 망 누구나 부르므로 앱 자료 폴더·작업 폴더 아래이거나 작업 줄이 알려 준 그림만 읽음
 pub fn read_jpg(st: &Ctx, path: String) -> Res<Vec<u8>> {
     if !(path.ends_with(".jpg") || path.ends_with(".mp4")) {
-        return Err("JPG·MP4 만 읽습니다".into());
+        return Err(vn::lang::tr("JPG·MP4 만 읽습니다", "Only JPG and MP4 files can be read").into());
     }
     let real = std::fs::canonicalize(&path).map_err(|e| format!("{path}: {e}"))?;
     let canon = |p: &str| std::fs::canonicalize(p).ok();
@@ -64,7 +64,10 @@ pub fn read_jpg(st: &Ctx, path: String) -> Res<Vec<u8>> {
     let files: Vec<PathBuf> =
         jobs.iter().flat_map(|j| JPG_KEYS.iter().filter_map(|k| j.progress[*k].as_str().and_then(canon))).collect();
     if !jpg_allowed(&real, &roots, &files) {
-        return Err(format!("{path}: 앱 자료·작업 폴더 밖 파일은 읽지 않습니다"));
+        return Err(vn::t!(
+            "{path}: 앱 자료·작업 폴더 밖 파일은 읽지 않습니다",
+            "{path}: files outside the app data and job folders are not read"
+        ));
     }
     std::fs::read(&real).map_err(|e| format!("{path}: {e}"))
 }

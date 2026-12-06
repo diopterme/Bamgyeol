@@ -1,11 +1,14 @@
 // 여러 탭이 같이 쓰는 작은 계산
 import { useEffect, useRef } from "react";
 import type { FullScan } from "./useSource";
+import { t } from "./i18n";
 
 /** 걸리는 시간 글자. minSec = 1분 안쪽일 때 가장 작은 초(작업 줄은 "0초" 대신 1초) */
 export function dur(sec: number, minSec = 0) {
   const m = Math.round(sec / 60);
-  return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : m >= 1 ? `${m}분` : `${Math.max(minSec, Math.round(sec))}초`;
+  const h = Math.floor(m / 60),
+    s = Math.max(minSec, Math.round(sec));
+  return m >= 60 ? t(`${h}시간 ${m % 60}분`, `${h} h ${m % 60} min`) : m >= 1 ? t(`${m}분`, `${m} min`) : t(`${s}초`, `${s} s`);
 }
 
 /** 깜빡임 재기 남은 분(마지막 소식 때 빠르기로), 아직 한 장도 안 끝났으면 null */

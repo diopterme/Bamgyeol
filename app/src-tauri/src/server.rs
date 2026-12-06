@@ -169,7 +169,7 @@ fn read_body(req: &mut Request) -> Res<Vec<u8>> {
     let mut body = Vec::new();
     req.as_reader().take(MAX_BODY as u64 + 1).read_to_end(&mut body).map_err(|e| e.to_string())?;
     if body.len() > MAX_BODY {
-        return Err(format!("명령 본문이 너무 큽니다({}MB 넘음)", MAX_BODY >> 20));
+        return Err(vn::t!("명령 본문이 너무 큽니다({}MB 넘음)", "Command body is too large (over {}MB)", MAX_BODY >> 20));
     }
     Ok(body)
 }
@@ -179,7 +179,10 @@ fn serve(st: &Ctx, hub: &Hub, files: &Files, mut req: Request) {
     let (path, query) = url.split_once('?').unwrap_or((&url, ""));
     let api = path.starts_with("/api/");
     if api && !req.headers().iter().any(|h| h.field.equiv("X-Bamgyeol")) {
-        let _ = req.respond(typed("X-Bamgyeol 머리글이 없습니다", "text/plain; charset=utf-8").with_status_code(403));
+        let _ = req.respond(
+            typed(vn::lang::tr("X-Bamgyeol 머리글이 없습니다", "Missing X-Bamgyeol header"), "text/plain; charset=utf-8")
+                .with_status_code(403),
+        );
         return;
     }
     let res = if let Some(cmd) = path.strip_prefix("/api/call/") {
@@ -187,7 +190,7 @@ fn serve(st: &Ctx, hub: &Hub, files: &Files, mut req: Request) {
             if body.is_empty() {
                 Ok(json!({}))
             } else {
-                serde_json::from_slice(&body).map_err(|e| format!("인자 형식 오류: {e}"))
+                serde_json::from_slice(&body).map_err(|e| vn::t!("인자 형식 오류: {e}", "Argument format error: {e}"))
             }
         });
         match args.and_then(|a| dispatch(st, cmd, &a)) {
@@ -203,11 +206,15 @@ fn serve(st: &Ctx, hub: &Hub, files: &Files, mut req: Request) {
         let key = if path == "/" { "/index.html" } else { path };
         match files.get(key) {
             Some(b) => typed(b.clone(), mime(key)),
-            None if files.is_empty() => {
-                typed("화면 파일이 없습니다 — cargo tauri build 로 만든 앱에서 켜세요", "text/plain; charset=utf-8")
-                    .with_status_code(404)
-            }
-            None => typed("없음", "text/plain; charset=utf-8").with_status_code(404),
+            None if files.is_empty() => typed(
+                vn::lang::tr(
+                    "화면 파일이 없습니다 — cargo tauri build 로 만든 앱에서 켜세요",
+                    "No UI files. Start the server from an app built with cargo tauri build",
+                ),
+                "text/plain; charset=utf-8",
+            )
+            .with_status_code(404),
+            None => typed(vn::lang::tr("없음", "Not found"), "text/plain; charset=utf-8").with_status_code(404),
         }
     };
     let _ = req.respond(res);
@@ -221,12 +228,12 @@ fn lan_ip() -> String {
             s.local_addr()
         })
         .map(|a| a.ip().to_string())
-        .unwrap_or_else(|_| "이 컴퓨터 주소".into())
+        .unwrap_or_else(|_| vn::lang::tr("이 컴퓨터 주소", "this computer's address").into())
 }
 
 pub fn main(context: tauri::Context<tauri::Wry>) {
     let Some(data) = dirs::data_dir().map(|d| d.join(&context.config().identifier)) else {
-        eprintln!("앱 자료 폴더를 못 찾았습니다");
+        eprintln!("{}", vn::lang::tr("앱 자료 폴더를 못 찾았습니다", "Couldn't find the app data folder"));
         std::process::exit(1);
     };
     set_log(data.join("server.log"));
@@ -239,18 +246,32 @@ pub fn main(context: tauri::Context<tauri::Wry>) {
     let port = match args.iter().position(|a| a == "--port").map(|i| args.get(i + 1).and_then(|p| p.parse::<u16>().ok())) {
         None => PORT,
         Some(Some(p)) => p,
-        Some(None) => fail("--port 뒤에 포트 번호(1~65535)를 쓰세요".into()),
+        Some(None) => {
+            fail(vn::lang::tr("--port 뒤에 포트 번호(1~65535)를 쓰세요", "Put a port number (1-65535) after --port").into())
+        }
     };
     let files = Arc::new(files(&context));
     let hub = Arc::new(Hub::default());
     let h = hub.clone();
     let st = App::new(data.clone(), Box::new(move |ev, v| h.push(ev, v)));
-    let http = tiny_http::Server::http(("0.0.0.0", port)).unwrap_or_else(|e| fail(format!("포트 {port} 를 못 열었습니다: {e}")));
-    say(&format!("밤결 서버 켬: http://{}:{port} (화면 파일 {}개)", lan_ip(), files.len()));
+    let http = tiny_http::Server::http(("0.0.0.0", port))
+        .unwrap_or_else(|e| fail(vn::t!("포트 {port} 를 못 열었습니다: {e}", "Couldn't open port {port}: {e}")));
+    say(&vn::t!(
+        "밤결 서버 켬: http://{}:{port} (화면 파일 {}개)",
+        "Bamgyeol server on: http://{}:{port} ({} UI files)",
+        lan_ip(),
+        files.len()
+    ));
     let busy = Arc::new(AtomicUsize::new(0));
     for req in http.incoming_requests() {
         let Some(slot) = admit(&busy) else {
-            let _ = req.respond(typed("서버가 바쁩니다. 잠시 뒤 다시 하세요", "text/plain; charset=utf-8").with_status_code(503));
+            let _ = req.respond(
+                typed(
+                    vn::lang::tr("서버가 바쁩니다. 잠시 뒤 다시 하세요", "The server is busy. Try again in a moment"),
+                    "text/plain; charset=utf-8",
+                )
+                .with_status_code(503),
+            );
             continue;
         };
         let (st, hub, files) = (st.clone(), hub.clone(), files.clone());

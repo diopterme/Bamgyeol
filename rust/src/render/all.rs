@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 
 use crate::disk;
 use crate::engine::{self, Result, Settings};
+use crate::lang::tr;
 use crate::media::{self, MediaInfo};
 use crate::photo;
 use crate::progress::say;
@@ -45,16 +46,19 @@ pub fn user_threads() -> Option<usize> {
 
 /// 작업 기록(settings.json) 쓰기: 이미 다른 설정으로 만든 결과가 있으면 멈춤(이어하기는 같은 설정일 때만)
 pub fn save_cfg(out: &str, cfg: &serde_json::Value) -> Result<()> {
-    io(std::fs::create_dir_all(out), "출력 폴더를 못 만듦")?;
+    io(std::fs::create_dir_all(out), tr("출력 폴더를 못 만듦", "Could not create output folder"))?;
     let path = format!("{out}/settings.json");
     if Path::new(&path).is_file() {
         let old: serde_json::Value = serde_json::from_slice(&io(std::fs::read(&path), "settings.json")?)
-            .map_err(|e| format!("settings.json 형식 오류: {e}"))?;
+            .map_err(|e| crate::t!("settings.json 형식 오류: {e}", "settings.json format error: {e}"))?;
         if old != *cfg {
-            return Err(format!("{out} 에 다른 설정으로 만든 결과가 있습니다. 다른 폴더를 쓰세요."));
+            return Err(crate::t!(
+                "{out} 에 다른 설정으로 만든 결과가 있습니다. 다른 폴더를 쓰세요.",
+                "{out} already has a result made with different settings. Use another folder."
+            ));
         }
     }
-    io(std::fs::write(&path, serde_json::to_string_pretty(cfg).unwrap()), "settings.json 쓰기")
+    io(std::fs::write(&path, serde_json::to_string_pretty(cfg).unwrap()), tr("settings.json 쓰기", "Writing settings.json"))
 }
 
 /// 조각 돌리기 전에 정한 것
@@ -83,7 +87,7 @@ pub fn run_all(path: &str, src: &Source, out: &str, s: &Settings, o: &AllOpts, v
 /// 조각 나누기·메모리 계획·공간 확인·분석(아직 안 했으면) + 화면 알림
 fn plan_run(path: &str, src: &Source, out: &str, s: &Settings, o: &AllOpts) -> Result<RunPlan> {
     let info = src.info();
-    io(std::fs::create_dir_all(format!("{out}/chunks")), "출력 폴더")?;
+    io(std::fs::create_dir_all(format!("{out}/chunks")), tr("출력 폴더", "Output folder"))?;
     let mut edges: Vec<usize> = (o.start..o.start + o.count).step_by(CHUNK).collect();
     edges.push(o.start + o.count);
     let total = edges[edges.len() - 1] - edges[0];
@@ -159,19 +163,20 @@ fn default_workers(s: &Settings, o: &AllOpts) -> Option<usize> {
 
 fn say_plan(pm: &MemPlan, limit: f64, give_back: bool) {
     let (how, mode) = match (pm.strips, pm.compact, pm.hold) {
-        (false, _, _) if pm.lean => ("통째(GPU 메모리 아껴)", "whole_lean"),
-        (false, _, _) => ("통째", "whole"),
-        (true, false, true) => ("띠 처리(맞춘 이웃 들고)", "strips_held"),
-        (true, false, false) => ("띠 처리", "strips"),
-        (true, true, _) => ("띠 처리 + 16비트 보관", "strips16"),
+        (false, _, _) if pm.lean => (tr("통째(GPU 메모리 아껴)", "whole frame (saving GPU memory)"), "whole_lean"),
+        (false, _, _) => (tr("통째", "whole frame"), "whole"),
+        (true, false, true) => (tr("띠 처리(맞춘 이웃 들고)", "strips (keeping aligned neighbours)"), "strips_held"),
+        (true, false, false) => (tr("띠 처리", "strips"), "strips"),
+        (true, true, _) => (tr("띠 처리 + 16비트 보관", "strips + 16-bit storage"), "strips16"),
     };
     say(
-        &format!(
+        &crate::t!(
             "메모리: 한도 {limit:.1}GB, 조각 하나 약 {:.1}GB → {how}, 동시 {}개{}{}",
+            "Memory: limit {limit:.1}GB, about {:.1}GB per chunk → {how}, {} at once{}{}",
             pm.need_gb,
             pm.workers,
-            if give_back { ", 바로 돌려주기" } else { "" },
-            if pm.over { " (한도보다 큼: 느려질 수 있음)" } else { "" }
+            if give_back { tr(", 바로 돌려주기", ", free memory right away") } else { "" },
+            if pm.over { tr(" (한도보다 큼: 느려질 수 있음)", " (over the limit: may be slow)") } else { "" }
         ),
         json!({"ev": "plan", "limit_gb": limit, "need_gb": pm.need_gb, "mode": mode, "workers": pm.workers, "over": pm.over, "give_back": give_back}),
     );
@@ -182,17 +187,21 @@ fn say_device(s: &Settings, pm: &MemPlan) {
     let dev_txt = match dev.as_str() {
         "gpu" => "GPU",
         "cpu" => "CPU",
-        _ => "CPU+GPU(조각 하나만 GPU)",
+        _ => tr("CPU+GPU(조각 하나만 GPU)", "CPU+GPU (one chunk on GPU)"),
     };
     let (used, why) = if dev != "cpu" && !engine::gpu_available() {
-        ("cpu", "쓸 수 있는 GPU 가 없어 CPU")
+        ("cpu", tr("쓸 수 있는 GPU 가 없어 CPU", "no usable GPU, using CPU"))
     } else if dev == "both" && pm.workers < 2 {
-        ("gpu", "동시 조각이 1개라 GPU 만")
+        ("gpu", tr("동시 조각이 1개라 GPU 만", "one chunk at a time, GPU only"))
     } else {
         (dev.as_str(), "")
     };
     say(
-        &format!("계산 장치: {dev_txt}{}", if why.is_empty() { String::new() } else { format!(" → {why}") }),
+        &crate::t!(
+            "계산 장치: {dev_txt}{}",
+            "Compute device: {dev_txt}{}",
+            if why.is_empty() { String::new() } else { format!(" → {why}") }
+        ),
         json!({"ev": "device", "asked": dev, "used": used, "reason": why}),
     );
 }
@@ -206,7 +215,11 @@ fn finish(path: &str, src: &Source, out: &str, s: &Settings, o: &AllOpts, plan: 
     let stem =
         if src.is_video() { p.file_stem() } else { p.file_name() }.map_or("out".into(), |s| s.to_string_lossy().into_owned());
     let as_video = o.photo.is_none(); // 영상으로 저장(아니면 사진들 frames/)
-    let final_path = if as_video { format!("{out}/{stem}_final{video_ext}") } else { format!("{out}/frames/ ({}장)", o.count) };
+    let final_path = if as_video {
+        format!("{out}/{stem}_final{video_ext}")
+    } else {
+        crate::t!("{out}/frames/ ({}장)", "{out}/frames/ ({} frames)", o.count)
+    };
     let photo_video =
         (!src.is_video() && o.photo.is_some() && o.video.0.is_some()).then(|| format!("{out}/{stem}_video{video_ext}"));
     if as_video {
@@ -265,7 +278,7 @@ fn make_trails(
     final_path: &str,
     tail: Option<usize>,
 ) -> Result<crate::trails::Made> {
-    say("별 궤적 쌓는 중…", json!({"ev": "stage", "stage": "trails"}));
+    say(tr("별 궤적 쌓는 중…", "Building star trails…"), json!({"ev": "stage", "stage": "trails"}));
     let info: &MediaInfo = src.info();
     let made = match &o.photo {
         None => crate::trails::from_video(final_path, out, stem, o.video.0.as_deref(), o.video.1, tail, preview_down(info))?,
@@ -279,16 +292,19 @@ fn make_trails(
             let gap = o.trails_gap && !camera_moved(out)?;
             if o.trails_gap && !gap {
                 say(
-                    "카메라가 움직이는 사진 묶음이라 끊긴 궤적은 잇지 않음",
-                    json!({"ev": "note", "text": "카메라가 움직여 끊긴 궤적은 잇지 않았습니다"}),
+                    tr(
+                        "카메라가 움직이는 사진 묶음이라 끊긴 궤적은 잇지 않음",
+                        "The camera moves in this photo sequence, so broken trails are not joined",
+                    ),
+                    json!({"ev": "note", "text": tr("카메라가 움직여 끊긴 궤적은 잇지 않았습니다", "The camera moved, so broken trails were not joined")}),
                 );
             }
             crate::trails::from_photos(&format!("{out}/frames"), out, stem, &os, info, exif, gap)?
         }
     };
     say(
-        &format!("별 궤적: {}", made.video.as_deref().unwrap_or(&made.still)),
-        json!({"ev": "note", "text": "별 궤적을 만들었습니다"}),
+        &crate::t!("별 궤적: {}", "Star trails: {}", made.video.as_deref().unwrap_or(&made.still)),
+        json!({"ev": "note", "text": tr("별 궤적을 만들었습니다", "Star trails created")}),
     );
     Ok(made)
 }

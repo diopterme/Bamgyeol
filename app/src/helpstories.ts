@@ -1,6 +1,7 @@
 // ⓘ 카드 그림 대본(정렬 방법·하늘 확인·노이즈 크기·깜빡임 재기). 폭 720.
 // 항목마다 따로 대본 = 눌러서 그 항목만 봄(차례로 이어 보면 다시 볼 때 불편).
 import type { Stage } from "./helppics";
+import { t } from "./i18n";
 
 export type Chapter = [string, (s: Stage) => Promise<void>];
 
@@ -156,9 +157,14 @@ async function alignStar(s: Stage) {
   paintStars(s, nextSky);
   const st = near(400, 130),
     [fx, fy] = fwd(st, SKY);
-  const c1 = callout(s, (st[0] + fx) / 2, (st[1] + fy) / 2, Math.hypot(fx - st[0], fy - st[1]) / 2 + 16, "별이 두 겹");
-  const c2 = callout(s, 470, 218, 38, "땅은 한 겹", OK);
-  s.say(`사진 두 장을 겹쳤어요. <b>카메라가 가만있으면</b> 땅은 그대로이고, 별만 돌아가서 두 겹이에요.`);
+  const c1 = callout(s, (st[0] + fx) / 2, (st[1] + fy) / 2, Math.hypot(fx - st[0], fy - st[1]) / 2 + 16, t("별이 두 겹", "Stars doubled"));
+  const c2 = callout(s, 470, 218, 38, t("땅은 한 겹", "Ground is single"), OK);
+  s.say(
+    t(
+      `사진 두 장을 겹쳤어요. <b>카메라가 가만있으면</b> 땅은 그대로이고, 별만 돌아가서 두 겹이에요.`,
+      `Two photos are laid on top of each other. <b>If the camera stays still</b>, the ground stays put. Only the stars turn, so they look doubled.`,
+    ),
+  );
   await s.wait(2800);
   await fadeOut(s, [c1, c2]);
   const edge = s.el("path", {
@@ -169,11 +175,16 @@ async function alignStar(s: Stage) {
     fill: "none",
     opacity: 0,
   });
-  s.say(`<span class="y">경계선</span> 위 하늘만 별을 따라 돌려 맞춰요. 땅은 그대로 둬요.`);
+  s.say(
+    t(
+      `<span class="y">경계선</span> 위 하늘만 별을 따라 돌려 맞춰요. 땅은 그대로 둬요.`,
+      `Only the sky above the <span class="y">horizon line</span> is turned to follow the stars. The ground is left as is.`,
+    ),
+  );
   await s.tween(500, t => edge.setAttribute("opacity", String(t)));
   await s.tween(2000, t => nextSky.setAttribute("transform", off(SKY, 1 - t)));
   await fadeOut(s, [edge]);
-  s.say(`별도 땅도 <b>한 겹으로 또렷해요</b>.`);
+  s.say(t(`별도 땅도 <b>한 겹으로 또렷해요</b>.`, `Stars and ground are both <b>sharp, in one layer</b>.`));
 }
 
 async function alignMotion(s: Stage) {
@@ -189,9 +200,14 @@ async function alignMotion(s: Stage) {
   paintGround(s, layers[2][0]);
   const place = (k: number) => layers.forEach(([g, m]) => g.setAttribute("transform", off(m, k)));
   place(1);
-  const c3 = callout(s, 190 + GND.tx / 2, 222, 38, "땅도 두 겹");
-  const c4 = callout(s, CLOUD[0] + CLD.tx / 2, CLOUD[1] + 4, 66, "구름도 두 겹");
-  s.say(`<b>카메라도 구름도 움직이면</b> 별, 구름, 땅이 제각각 두 겹이에요.`);
+  const c3 = callout(s, 190 + GND.tx / 2, 222, 38, t("땅도 두 겹", "Ground doubled too"));
+  const c4 = callout(s, CLOUD[0] + CLD.tx / 2, CLOUD[1] + 4, 66, t("구름도 두 겹", "Clouds doubled too"));
+  s.say(
+    t(
+      `<b>카메라도 구름도 움직이면</b> 별, 구름, 땅이 제각각 두 겹이에요.`,
+      `<b>If both the camera and the clouds move</b>, the stars, clouds and ground are each doubled in a different way.`,
+    ),
+  );
   await s.wait(2800);
   await fadeOut(s, [c3, c4]);
 
@@ -211,7 +227,12 @@ async function alignMotion(s: Stage) {
       const [ax, ay] = fwd([cx, cy], m);
       s.el("line", { x1: ax, y1: ay, x2: cx, y2: cy, stroke: WARN, "stroke-width": 2, "marker-end": "url(#hs-ar)" }, arrows);
     }
-  s.say(`사진을 작은 조각으로 나눠 <span class="y">조각마다 따로</span> 어디로 갔는지 찾아 맞춰요.`);
+  s.say(
+    t(
+      `사진을 작은 조각으로 나눠 <span class="y">조각마다 따로</span> 어디로 갔는지 찾아 맞춰요.`,
+      `The photo is split into small patches. It finds where <span class="y">each patch</span> moved and lines it up on its own.`,
+    ),
+  );
   await s.tween(600, t => {
     grid.setAttribute("opacity", String(t));
     arrows.setAttribute("opacity", String(t));
@@ -222,12 +243,14 @@ async function alignMotion(s: Stage) {
     arrows.setAttribute("opacity", String(1 - t));
     grid.setAttribute("opacity", String(1 - t));
   });
-  s.say(`전부 <b>한 겹으로 또렷해요</b>. 대신 별 정렬보다 조금 느려요.`);
+  s.say(
+    t(`전부 <b>한 겹으로 또렷해요</b>. 대신 별 정렬보다 조금 느려요.`, `Everything is <b>sharp, in one layer</b>. But it's a little slower than Star align.`),
+  );
 }
 
 export const alignCh: Chapter[] = [
-  ["별 정렬", alignStar],
-  ["움직임 정렬", alignMotion],
+  [t("별 정렬", "Star align"), alignStar],
+  [t("움직임 정렬", "Motion align"), alignMotion],
 ];
 
 // ---------------- 2. 하늘 확인 ----------------
@@ -297,13 +320,23 @@ const ringPatch = (s: Stage) =>
 
 async function skyAuto(s: Stage) {
   const { sw } = skyBase(s, { hole: true, patch: true, painted: false });
-  s.say(`누르면 별이 도는 곳을 찾아 하늘을 <span class="o">주황</span>으로 칠해요.`);
+  s.say(
+    t(
+      `누르면 별이 도는 곳을 찾아 하늘을 <span class="o">주황</span>으로 칠해요.`,
+      `Press it and the app finds where the stars turn and paints that sky <span class="o">orange</span>.`,
+    ),
+  );
   await s.wait(900);
   await s.tween(1800, t => sw.setAttribute("height", String(360 * t)));
   await s.wait(500);
   const r1 = ringHole(s),
     r2 = ringPatch(s);
-  s.say(`가끔 <span class="y">틀린 곳</span>이 생겨요. 틀린 곳은 붓이나 지우개로 고쳐요. 별이 잘 보이는 장에서 누르면 하늘을 더 잘 찾아요.`);
+  s.say(
+    t(
+      `가끔 <span class="y">틀린 곳</span>이 생겨요. 틀린 곳은 붓이나 지우개로 고쳐요. 별이 잘 보이는 장에서 누르면 하늘을 더 잘 찾아요.`,
+      `Sometimes it gets <span class="y">a spot wrong</span>. Fix those with the brush or eraser. Pressing it on a frame where the stars are easy to see finds the sky better.`,
+    ),
+  );
   await s.tween(1800, t => {
     const o = String(0.35 + 0.65 * Math.abs(Math.sin(t * Math.PI * 3)));
     r1.setAttribute("opacity", o);
@@ -314,10 +347,10 @@ async function skyAuto(s: Stage) {
 async function skyBrush(s: Stage) {
   const { mHole } = skyBase(s, { hole: true, patch: false, painted: true });
   const ring = ringHole(s);
-  s.say(`하늘인데 칠이 <b>빠진 곳</b>이 있어요.`);
+  s.say(t(`하늘인데 칠이 <b>빠진 곳</b>이 있어요.`, `Here is a patch of sky that <b>was missed</b>.`));
   await pulse(s, ring, 1500);
-  const brush = cursor(s, "붓", g => s.el("circle", { r: 24, fill: "none", stroke: "#fff", "stroke-width": 2 }, g));
-  s.say(`<b>붓</b>으로 문지르면 하늘로 칠해져요.`);
+  const brush = cursor(s, t("붓", "Brush"), g => s.el("circle", { r: 24, fill: "none", stroke: "#fff", "stroke-width": 2 }, g));
+  s.say(t(`<b>붓</b>으로 문지르면 하늘로 칠해져요.`, `Rub with the <b>brush</b> to paint it as sky.`));
   const z = (t: number): P => [HOLE[0] + 38 * Math.sin(t * Math.PI * 7), HOLE[1] - 38 + 76 * t];
   await s.tween(700, t => {
     brush.setAttribute("opacity", String(t));
@@ -328,18 +361,18 @@ async function skyBrush(s: Stage) {
     brush.setAttribute("opacity", String(1 - t));
     ring.setAttribute("opacity", String(1 - t));
   });
-  s.say(`<b>칠해졌어요.</b> 틀린 곳만 고치면 돼요.`);
+  s.say(t(`<b>칠해졌어요.</b> 틀린 곳만 고치면 돼요.`, `<b>Painted.</b> You only need to fix the wrong spots.`));
 }
 
 async function skyEraser(s: Stage) {
   const { mPatch } = skyBase(s, { hole: false, patch: true, painted: true });
   const ring = ringPatch(s);
-  s.say(`산(땅)인데 <b>칠해진 곳</b>이 있어요.`);
+  s.say(t(`산(땅)인데 <b>칠해진 곳</b>이 있어요.`, `Here is a patch of mountain (ground) that <b>got painted</b>.`));
   await pulse(s, ring, 1500);
-  const eraser = cursor(s, "지우개", g =>
+  const eraser = cursor(s, t("지우개", "Eraser"), g =>
     s.el("rect", { x: -22, y: -22, width: 44, height: 44, rx: 6, fill: "#ffffff22", stroke: "#fff", "stroke-width": 2 }, g),
   );
-  s.say(`<b>지우개</b>로 문지르면 칠이 지워져요.`);
+  s.say(t(`<b>지우개</b>로 문지르면 칠이 지워져요.`, `Rub with the <b>eraser</b> to remove the paint.`));
   const z = (t: number): P => [PATCH[0] + 70 * Math.sin(t * Math.PI * 6), PATCH[1] - 30 + 60 * t];
   await s.tween(700, t => {
     eraser.setAttribute("opacity", String(t));
@@ -350,13 +383,13 @@ async function skyEraser(s: Stage) {
     eraser.setAttribute("opacity", String(1 - t));
     ring.setAttribute("opacity", String(1 - t));
   });
-  s.say(`<b>지워졌어요.</b> 틀린 곳만 고치면 돼요.`);
+  s.say(t(`<b>지워졌어요.</b> 틀린 곳만 고치면 돼요.`, `<b>Erased.</b> You only need to fix the wrong spots.`));
 }
 
 export const skyCh: Chapter[] = [
-  ["자동으로 칠하기", skyAuto],
-  ["붓", skyBrush],
-  ["지우개", skyEraser],
+  [t("자동으로 칠하기", "Auto paint"), skyAuto],
+  [t("붓", "Brush"), skyBrush],
+  [t("지우개", "Eraser"), skyEraser],
 ];
 
 // ---------------- 3. 노이즈 크기 ----------------
@@ -397,7 +430,7 @@ function noiseBase(s: Stage) {
 function noiseMeter(s: Stage, width: number, color: string) {
   const meter = s.el("g", {});
   s.el("rect", { x: 16, y: 300, width: 360, height: 46, rx: 10, fill: "#000c" }, meter);
-  s.txt("노이즈 크기", { x: 32, y: 329 }, meter);
+  s.txt(t("노이즈 크기", "Noise level"), { x: 32, y: 329 }, meter);
   s.el("rect", { x: 140, y: 317, width: 220, height: 12, rx: 6, fill: "#ffffff26" }, meter);
   return s.el("rect", { x: 140, y: 317, width, height: 12, rx: 6, fill: color }, meter);
 }
@@ -408,7 +441,12 @@ async function noiseAuto(s: Stage) {
   const ga = noiseBase(s),
     gb = grainLayer(s, 47);
   gb.setAttribute("display", "none");
-  s.say(`사진에는 <b>자글자글한 노이즈</b>가 있어요. 얼마나 센지 알아야 알맞게 지워요.`);
+  s.say(
+    t(
+      `사진에는 <b>자글자글한 노이즈</b>가 있어요. 얼마나 센지 알아야 알맞게 지워요.`,
+      `Photos have <b>grainy noise</b>. The app needs to know how strong it is to remove the right amount.`,
+    ),
+  );
   for (let i = 0; i < 14; i++) {
     await s.wait(120);
     ga.setAttribute("display", i % 2 ? "inline" : "none");
@@ -436,7 +474,7 @@ async function noiseAuto(s: Stage) {
       });
       boxes.push({ e, good: !star && !ground });
     }
-  s.say(`사진을 칸으로 나눠 봐요.`);
+  s.say(t(`사진을 칸으로 나눠 봐요.`, `It splits the photo into boxes.`));
   await s.tween(700, t => boxes.forEach(b => b.e.setAttribute("opacity", String(t))));
   await s.wait(600);
   boxes.forEach(b => {
@@ -447,21 +485,31 @@ async function noiseAuto(s: Stage) {
       b.e.setAttribute("fill-opacity", "0.18");
     }
   });
-  s.say(`별이나 땅이 섞인 칸은 <span class="r">빼고</span>, 고른 하늘 칸(<span class="g">초록</span>)에서만 재요.`);
+  s.say(
+    t(
+      `별이나 땅이 섞인 칸은 <span class="r">빼고</span>, 고른 하늘 칸(<span class="g">초록</span>)에서만 재요.`,
+      `Boxes with stars or ground are <span class="r">skipped</span>. It measures only in plain sky boxes (<span class="g">green</span>).`,
+    ),
+  );
   await s.wait(900);
   await s.tween(800, t => boxes.forEach(b => !b.good && b.e.setAttribute("opacity", String(1 - t))));
   const fill = noiseMeter(s, 0, OK);
-  s.say(`노이즈 크기를 알았어요. <b>이만큼</b> 지워요.`);
+  s.say(t(`노이즈 크기를 알았어요. <b>이만큼</b> 지워요.`, `Now it knows the noise level. It removes <b>this much</b>.`));
   await s.tween(1200, t => fill.setAttribute("width", String(AUTO_W * t)));
 }
 
 async function noiseHand(s: Stage) {
   noiseBase(s);
   const fill = noiseMeter(s, AUTO_W, OK);
-  s.say(`땅이 많이 잡히거나 결과가 이상할 때 써요. 별 없는 하늘에 <span class="b">네모</span>를 끌어요.`);
+  s.say(
+    t(
+      `땅이 많이 잡히거나 결과가 이상할 때 써요. 별 없는 하늘에 <span class="b">네모</span>를 끌어요.`,
+      `Use this when a lot of ground gets picked up or the result looks off. Drag a <span class="b">box</span> over sky with no stars.`,
+    ),
+  );
   await s.wait(1400);
   const rect = s.el("rect", { x: PICK.x, y: PICK.y, width: 0, height: 0, fill: AC, "fill-opacity": 0.15, stroke: AC, "stroke-width": 2.5 });
-  const lab = s.txt("직접 잰 곳", { x: PICK.x, y: PICK.y - 8, fill: AC, opacity: 0 });
+  const lab = s.txt(t("직접 잰 곳", "Your sample"), { x: PICK.x, y: PICK.y - 8, fill: AC, opacity: 0 });
   const arrow = s.el("path", { d: "M0 0 L0 20 L6 14 L10 23 L13 22 L9 13 L17 13 Z", fill: "#fff", stroke: "#000", "stroke-width": 1 });
   await s.tween(700, t => setT(arrow, 680 + (PICK.x - 680) * t, 20 + (PICK.y - 20) * t));
   await s.wait(300);
@@ -473,12 +521,17 @@ async function noiseHand(s: Stage) {
   lab.setAttribute("opacity", "1");
   fill.setAttribute("fill", AC);
   await s.tween(800, t => fill.setAttribute("width", String(AUTO_W + (HAND_W - AUTO_W) * t)));
-  s.say(`<span class="b">파란 네모</span>에서 잰 값을 영상 전체에 써요.`);
+  s.say(
+    t(
+      `<span class="b">파란 네모</span>에서 잰 값을 영상 전체에 써요.`,
+      `The value measured in the <span class="b">blue box</span> is used for the whole video.`,
+    ),
+  );
 }
 
 export const noiseCh: Chapter[] = [
-  ["자동", noiseAuto],
-  ["직접 재기", noiseHand],
+  [t("자동", "Auto"), noiseAuto],
+  [t("직접 재기", "Measure by hand"), noiseHand],
 ];
 
 // ---------------- 4. 깜빡임 재기 ----------------
@@ -520,17 +573,17 @@ function flickerBase(s: Stage) {
   const lg = s.el("linearGradient", { id: "hs-grad2", x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
   s.el("stop", { offset: 0, "stop-color": "#22357a" }, lg);
   s.el("stop", { offset: 1, "stop-color": "#6a86d6" }, lg);
-  s.txt("영상", { x: 20, y: 102, fill: "#8b98b9" });
+  s.txt(t("영상", "Video"), { x: 20, y: 102, fill: "#8b98b9" });
   const bigDark = scene(s, s.el("g", { transform: "translate(20,110)" }), 1);
   bigDark.setAttribute("opacity", dark(F_L[0]));
-  s.txt("장마다", { x: 15, y: 16, fill: "#8b98b9", "font-size": 13 });
+  s.txt(t("장마다", "Each frame"), { x: 15, y: 16, fill: "#8b98b9", "font-size": 13 });
   const thumbs = F_L.map((v, i) => {
     const d = scene(s, s.el("g", { transform: `translate(${TX(i)},24)` }), 66 / 250);
     d.setAttribute("opacity", dark(v));
     return d;
   });
   s.el("line", { x1: 300, x2: 712, y1: 284, y2: 284, stroke: "#ffffff22" });
-  s.txt("밝기", { x: 300, y: 102, fill: "#8b98b9" });
+  s.txt(t("밝기", "Brightness"), { x: 300, y: 102, fill: "#8b98b9" });
   const line = s.el("polyline", { points: "", fill: "none", stroke: "#8b98b9", "stroke-width": 2.5, "stroke-linejoin": "round" });
   const graphLab = s.txt("", { x: 712, y: 102, "text-anchor": "end", fill: "#8b98b9", "font-size": 14 });
   return { bigDark, thumbs, line, graphLab };
@@ -542,7 +595,12 @@ const plotDot = (s: Stage, i: number, v: number) => s.el("circle", { cx: GX(i), 
 async function flickerWhat(s: Stage) {
   const { bigDark } = flickerBase(s);
   const scan = scanBox(s);
-  s.say(`타임랩스는 장마다 밝기가 조금씩 달라요. 이어 붙이면 영상이 <b>깜빡여요</b>.`);
+  s.say(
+    t(
+      `타임랩스는 장마다 밝기가 조금씩 달라요. 이어 붙이면 영상이 <b>깜빡여요</b>.`,
+      `In a timelapse, each frame is a little brighter or darker than the last. Put together, the video <b>flickers</b>.`,
+    ),
+  );
   for (let k = 0; k < 40; k++) {
     scan.setAttribute("x", String(TX(k % 10) - 4));
     bigDark.setAttribute("opacity", dark(F_L[k % 10]));
@@ -553,7 +611,7 @@ async function flickerWhat(s: Stage) {
 async function flickerMeasure(s: Stage) {
   const { bigDark, line, graphLab } = flickerBase(s);
   const scan = scanBox(s);
-  s.say(`장마다 밝기를 재서 줄로 그려요.`);
+  s.say(t(`장마다 밝기를 재서 줄로 그려요.`, `It measures each frame's brightness and draws it as a line.`));
   for (let i = 0; i < F_L.length; i++) {
     scan.setAttribute("x", String(TX(i) - 4));
     bigDark.setAttribute("opacity", dark(F_L[i]));
@@ -562,18 +620,23 @@ async function flickerMeasure(s: Stage) {
     await s.wait(320);
   }
   scan.remove();
-  graphLab.textContent = "원본";
-  s.say(`줄이 들쭉날쭉한 만큼 영상이 깜빡여요. <b>미리 재 두면 완성본을 만들 때 다시 재지 않아요.</b>`);
+  graphLab.textContent = t("원본", "Original");
+  s.say(
+    t(
+      `줄이 들쭉날쭉한 만큼 영상이 깜빡여요. <b>미리 재 두면 완성본을 만들 때 다시 재지 않아요.</b>`,
+      `The more jagged the line, the more the video flickers. <b>If you measure it ahead of time, it won't measure again when making the final output.</b>`,
+    ),
+  );
 }
 
 async function flickerEven(s: Stage) {
   const { bigDark, thumbs, line, graphLab } = flickerBase(s);
   const dots = F_L.map((v, i) => plotDot(s, i, v));
   line.setAttribute("points", plotPts(F_L));
-  graphLab.textContent = "원본";
-  s.say(`잰 값으로 들쭉날쭉한 밝기를 <b>고르게</b> 펴요.`);
+  graphLab.textContent = t("원본", "Original");
+  s.say(t(`잰 값으로 들쭉날쭉한 밝기를 <b>고르게</b> 펴요.`, `Using these values, it <b>evens out</b> the jagged brightness.`));
   await s.wait(1200);
-  graphLab.textContent = "맞춘 뒤";
+  graphLab.textContent = t("맞춘 뒤", "After");
   graphLab.setAttribute("fill", AC);
   line.setAttribute("stroke", AC);
   dots.forEach(d => d.setAttribute("fill", AC));
@@ -586,13 +649,13 @@ async function flickerEven(s: Stage) {
     line.setAttribute("points", plotPts(vs));
   });
   bigDark.setAttribute("opacity", dark(F_E));
-  s.say(`이제 영상이 <b>고르게</b> 나와요.`);
-  const ok = s.txt("깜빡임 없음 ✓", { x: 145, y: 310, "text-anchor": "middle", fill: OK, opacity: 0 });
+  s.say(t(`이제 영상이 <b>고르게</b> 나와요.`, `Now the video plays <b>evenly</b>.`));
+  const ok = s.txt(t("깜빡임 없음 ✓", "No flicker ✓"), { x: 145, y: 310, "text-anchor": "middle", fill: OK, opacity: 0 });
   await s.tween(500, t => ok.setAttribute("opacity", String(t)));
 }
 
 export const flickerCh: Chapter[] = [
-  ["깜빡임이란", flickerWhat],
-  ["재기", flickerMeasure],
-  ["고르게 맞추기", flickerEven],
+  [t("깜빡임이란", "What is flicker"), flickerWhat],
+  [t("재기", "Measure"), flickerMeasure],
+  [t("고르게 맞추기", "Even out"), flickerEven],
 ];

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { REMOTE, invoke, setPicker, type PickReq } from "./api";
 import { Icon } from "./icons";
+import { t } from "./i18n";
 
 type Entry = { name: string; path: string };
 type Listing = { path: string | null; parent: string | null; sep: string; dirs: Entry[]; files: Entry[] };
@@ -56,7 +57,7 @@ function PickList({
   const fits = (n: string) => !req.exts || req.exts.some(x => n.toLowerCase().endsWith("." + x));
   return (
     <div className={"spk-list" + (busy ? " busy" : "")}>
-      {busy && <div className="spk-wait sub small">불러오는 중이에요…</div>}
+      {busy && <div className="spk-wait sub small">{t("불러오는 중이에요…", "Loading…")}</div>}
       {ls?.dirs.map(d => (
         <button key={d.path} className="spk-dir" onClick={() => go(d.path)}>
           <Icon name="open" />
@@ -74,7 +75,7 @@ function PickList({
           </div>
         ),
       )}
-      {ls && !busy && !ls.dirs.length && !ls.files.length && <div className="sub">비어 있음</div>}
+      {ls && !busy && !ls.dirs.length && !ls.files.length && <div className="sub">{t("비어 있음", "Empty")}</div>}
     </div>
   );
 }
@@ -86,19 +87,19 @@ function PickFoot({ req, here, sep, name, setName, finish }: Foot) {
   const join = (dir: string, n: string) => (dir.endsWith(sep) ? dir : dir + sep) + n;
   return (
     <div className="row spk-foot">
-      {req.mode === "save" && <input className="spk-name" value={name} onChange={e => setName(e.target.value)} placeholder="파일 이름" />}
+      {req.mode === "save" && <input className="spk-name" value={name} onChange={e => setName(e.target.value)} placeholder={t("파일 이름", "File name")} />}
       <span className="sp" />
       <button className="btn" onClick={() => finish(null)}>
-        취소
+        {t("취소", "Cancel")}
       </button>
       {req.mode === "dir" && (
         <button className="btn pri" disabled={!here} onClick={() => finish(here)}>
-          이 폴더 고르기
+          {t("이 폴더 고르기", "Choose this folder")}
         </button>
       )}
       {req.mode === "save" && (
         <button className="btn pri" disabled={!here || !name.trim()} onClick={() => finish(join(here!, name.trim()))}>
-          저장
+          {t("저장", "Save")}
         </button>
       )}
     </div>
@@ -135,17 +136,17 @@ export function ServerPicker() {
       <div className="spk card" onClick={e => e.stopPropagation()}>
         <h4>
           {req.title}
-          <span className="sub small">서버의 드라이브</span>
+          <span className="sub small">{t("서버의 드라이브", "Server drives")}</span>
         </h4>
         <div className="row spk-path">
           <button className="btn sm" disabled={!here} onClick={() => go(ls?.parent ?? null)}>
-            ↑ 위로
+            {t("↑ 위로", "↑ Up")}
           </button>
           <button className="btn sm" disabled={!here} onClick={() => go(null)}>
-            맨 위
+            {t("맨 위", "Top")}
           </button>
           <span className="spk-here" title={here ?? ""}>
-            {here ?? "드라이브"}
+            {here ?? t("드라이브", "Drives")}
           </span>
         </div>
         {err && <div className="errline">{err}</div>}

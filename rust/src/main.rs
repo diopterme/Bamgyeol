@@ -8,6 +8,7 @@ use clap::{ArgAction, Args, Parser, Subcommand};
 use serde_json::{json, Value};
 
 use vn::engine::{self, Result, Settings};
+use vn::lang::tr;
 use vn::media::{self, VideoPick};
 use vn::photo;
 use vn::progress::{self, say};
@@ -53,7 +54,7 @@ fn parse_trails(v: &str) -> std::result::Result<Trails, String> {
         .ok()
         .filter(|n| (1..=MAX_TRAIL_FRAMES).contains(n))
         .map(Trails::Last)
-        .ok_or(format!("--trails 는 all 또는 장 수(1 이상)입니다: {v}"))
+        .ok_or(vn::t!("--trails 는 all 또는 장 수(1 이상)입니다: {v}", "--trails is all or a frame count (1 or more): {v}"))
 }
 
 /// 0 또는 1
@@ -61,7 +62,7 @@ fn parse_bit(v: &str) -> std::result::Result<bool, String> {
     match v {
         "0" => Ok(false),
         "1" => Ok(true),
-        _ => Err(format!("값은 0 또는 1 입니다: {v}")),
+        _ => Err(vn::t!("값은 0 또는 1 입니다: {v}", "Value must be 0 or 1: {v}")),
     }
 }
 
@@ -69,7 +70,7 @@ fn parse_bit(v: &str) -> std::result::Result<bool, String> {
 fn parse_compare(v: &str) -> std::result::Result<(bool, bool), String> {
     match v.as_bytes() {
         [a, b] if b"01".contains(a) && b"01".contains(b) => Ok((*a == b'1', *b == b'1')),
-        _ => Err(format!("--compare 는 두 자리 0·1 입니다: {v}")),
+        _ => Err(vn::t!("--compare 는 두 자리 0·1 입니다: {v}", "--compare takes two digits, each 0 or 1: {v}")),
     }
 }
 
@@ -264,40 +265,57 @@ struct ChunkArgs {
 }
 
 fn read_json(path: &str, what: &str) -> Result<Value> {
-    let text = std::fs::read(path).map_err(|e| format!("{what}을 못 읽음 {path}: {e}"))?;
-    serde_json::from_slice(&text).map_err(|e| format!("{what} 형식 오류: {e}"))
+    let text = std::fs::read(path).map_err(|e| vn::t!("{what}을 못 읽음 {path}: {e}", "Could not read {what} {path}: {e}"))?;
+    serde_json::from_slice(&text).map_err(|e| vn::t!("{what} 형식 오류: {e}", "{what} format error: {e}"))
 }
 
 fn load_cfg(out: &str) -> Result<Value> {
-    let text = std::fs::read(format!("{out}/settings.json")).map_err(|e| format!("{out}/settings.json 을 못 읽음: {e}"))?;
-    serde_json::from_slice(&text).map_err(|e| format!("settings.json 형식 오류: {e}"))
+    let text = std::fs::read(format!("{out}/settings.json"))
+        .map_err(|e| vn::t!("{out}/settings.json 을 못 읽음: {e}", "Could not read {out}/settings.json: {e}"))?;
+    serde_json::from_slice(&text).map_err(|e| vn::t!("settings.json 형식 오류: {e}", "settings.json format error: {e}"))
 }
 
 fn note(n: &str) {
-    say(&format!("알림: {n}"), json!({"ev": "note", "text": n}));
+    say(&vn::t!("알림: {n}", "Note: {n}"), json!({"ev": "note", "text": n}));
 }
 
 /// 저장 옵션 조합 검사. as_photos = 사진으로 저장(사진 묶음은 영상만이 아니면, 영상은 --format 이 있을 때 낱장)
 fn check_save_options(a: &AllArgs, source: &Source, as_photos: bool) -> Result<()> {
     let target = a.photo_target();
     if a.video_only && (source.is_video() || a.format.is_some() || target != photo::Target::default()) {
-        return Err("--video-only 는 사진 묶음에서 --format·--photo-* 없이 씁니다".into());
+        return Err(tr(
+            "--video-only 는 사진 묶음에서 --format·--photo-* 없이 씁니다",
+            "--video-only is for photo sequences, without --format or --photo-*",
+        )
+        .into());
     }
     if source.is_video() && a.format.is_none() && target != photo::Target::default() {
-        return Err("--photo-* 는 사진으로 저장할 때(사진 묶음, 또는 영상에 --format)만 씁니다".into());
+        return Err(tr(
+            "--photo-* 는 사진으로 저장할 때(사진 묶음, 또는 영상에 --format)만 씁니다",
+            "--photo-* is only for saving as photos (a photo sequence, or a video with --format)",
+        )
+        .into());
     }
     if source.is_video() && a.format.is_some() && a.video.is_some() {
-        return Err("영상을 낱장 사진으로 저장할 때는 --video 를 같이 쓸 수 없습니다".into());
+        return Err(tr(
+            "영상을 낱장 사진으로 저장할 때는 --video 를 같이 쓸 수 없습니다",
+            "--video cannot be used when saving a video as individual photos",
+        )
+        .into());
     }
     if as_photos && a.video.is_none() && a.video_bits.is_some() {
-        return Err("--video-bits 는 --video 와 같이 씁니다".into());
+        return Err(tr("--video-bits 는 --video 와 같이 씁니다", "--video-bits needs --video").into());
     }
     let pick = a.video_pick();
     if as_photos
         && a.video.is_none()
         && (pick.color.is_some() || pick.tone.is_some() || pick.profile.is_some() || pick.crf.is_some())
     {
-        return Err("--video-color·--video-tone·--video-profile·--video-crf 는 영상으로 저장할 때만 씁니다".into());
+        return Err(tr(
+            "--video-color·--video-tone·--video-profile·--video-crf 는 영상으로 저장할 때만 씁니다",
+            "--video-color, --video-tone, --video-profile and --video-crf are only for saving as video",
+        )
+        .into());
     }
     Ok(())
 }
@@ -345,7 +363,7 @@ fn record_photo(cfg: &mut Value, a: &AllArgs, info: &media::MediaInfo, s: &Setti
 
 /// 손으로 잰 노이즈 기록 → 작업 폴더에 둘 모양(읽기·검사)
 fn read_noise(path: &str) -> Result<Value> {
-    let v = read_json(path, "노이즈 기록")?;
+    let v = read_json(path, tr("노이즈 기록", "noise profile"))?;
     let flat = engine::profiles_from_json(&v)?;
     Ok(engine::profiles_to_json(&flat, v["meta"].clone()))
 }
@@ -356,7 +374,10 @@ fn store_noise(n: &Value, out: &str) -> Result<()> {
     if Path::new(&np).is_file()
         && std::fs::read(&np).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).as_ref() != Some(n)
     {
-        return Err(format!("{out} 에 다른 노이즈 기록으로 만든 결과가 있습니다. 다른 폴더를 쓰세요."));
+        return Err(vn::t!(
+            "{out} 에 다른 노이즈 기록으로 만든 결과가 있습니다. 다른 폴더를 쓰세요.",
+            "{out} already has a result made with a different noise profile. Use another folder."
+        ));
     }
     std::fs::write(&np, serde_json::to_string_pretty(&n).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
 }
@@ -366,13 +387,18 @@ fn run_all_cmd(a: &AllArgs) -> Result<()> {
     let info = source.info();
     engine::set_threads(render::user_threads().unwrap_or_else(render::cpu_count));
     stay_awake();
-    let settings: Value = serde_json::from_str(&a.settings).map_err(|e| format!("--settings 는 JSON 이어야 합니다: {e}"))?;
+    let settings: Value = serde_json::from_str(&a.settings)
+        .map_err(|e| vn::t!("--settings 는 JSON 이어야 합니다: {e}", "--settings must be JSON: {e}"))?;
     let as_photos = (!source.is_video() && !a.video_only) || a.format.is_some();
     check_save_options(a, &source, as_photos)?;
     let settings = source::with_source_defaults(&source, &settings);
     let n = info.frames;
     if a.start >= n {
-        return Err(format!("시작 장({})이 영상 길이({n}장)를 넘습니다", a.start));
+        return Err(vn::t!(
+            "시작 장({})이 영상 길이({n}장)를 넘습니다",
+            "Start frame ({}) is past the end of the video ({n} frames)",
+            a.start
+        ));
     }
     let count = a.count.unwrap_or(n - a.start).min(n - a.start);
     let s = Settings::from_json(&settings)?;
@@ -389,7 +415,7 @@ fn run_all_cmd(a: &AllArgs) -> Result<()> {
     if noise.is_some() {
         cfg["noise"] = true.into();
     }
-    std::fs::create_dir_all(&a.out).map_err(|e| format!("출력 폴더를 못 만듦: {e}"))?;
+    std::fs::create_dir_all(&a.out).map_err(|e| vn::t!("출력 폴더를 못 만듦: {e}", "Could not create output folder: {e}"))?;
     if let Some(n) = &noise {
         store_noise(n, &a.out)?;
     }
@@ -400,7 +426,7 @@ fn run_all_cmd(a: &AllArgs) -> Result<()> {
         render::save_cfg(&a.out, &cfg)?;
         render::run_all(&a.src, &source, &a.out, &s, &o, video_ext)?
     };
-    say(&format!("완성: {}", done["output"].as_str().unwrap_or("")), done);
+    say(&vn::t!("완성: {}", "Done: {}", done["output"].as_str().unwrap_or("")), done);
     Ok(())
 }
 
@@ -423,7 +449,7 @@ fn open_step(st: &StepArgs) -> Result<(Source, Value, Settings)> {
 }
 
 fn cfg_usize(cfg: &Value, k: &str) -> Result<usize> {
-    cfg[k].as_u64().map(|v| v as usize).ok_or(format!("settings.json 에 {k} 가 없습니다"))
+    cfg[k].as_u64().map(|v| v as usize).ok_or(vn::t!("settings.json 에 {k} 가 없습니다", "settings.json has no {k}"))
 }
 
 fn run_analyze(a: &AnalyzeArgs) -> Result<()> {
@@ -447,7 +473,7 @@ fn run_analyze(a: &AnalyzeArgs) -> Result<()> {
 
 fn run_chunks(c: &ChunkArgs) -> Result<()> {
     if !c.ranges.len().is_multiple_of(2) {
-        return Err("chunk 는 <시작 장> <끝 장> 짝이 필요합니다".into());
+        return Err(tr("chunk 는 <시작 장> <끝 장> 짝이 필요합니다", "chunk needs <start frame> <end frame> pairs").into());
     }
     let (source, cfg, s) = open_step(&c.step)?;
     let out = c.step.out.as_str();
@@ -497,7 +523,13 @@ fn stay_awake() {
         const ES_SYSTEM_REQUIRED: u32 = 0x0000_0001;
         // 이 스레드(본 스레드)가 살아 있는 동안 유지 — all 은 끝날 때까지 본 스레드에서 조각을 기다림
         if unsafe { SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED) } == 0 {
-            eprintln!("알림: 잠들기 막기를 못 켰습니다(윈도우 절전 설정대로 잠들 수 있음)");
+            eprintln!(
+                "{}",
+                tr(
+                    "알림: 잠들기 막기를 못 켰습니다(윈도우 절전 설정대로 잠들 수 있음)",
+                    "Note: could not keep the computer awake (it may sleep per the Windows power settings)"
+                )
+            );
         }
     }
     #[cfg(target_os = "macos")]
@@ -510,7 +542,7 @@ fn stay_awake() {
             .stderr(std::process::Stdio::null())
             .spawn();
         if let Err(e) = r {
-            eprintln!("알림: 잠들기 막기를 못 켰습니다({e})");
+            eprintln!("{}", vn::t!("알림: 잠들기 막기를 못 켰습니다({e})", "Note: could not keep the computer awake ({e})"));
         }
     }
 }
@@ -523,7 +555,7 @@ fn report_panics() {
         let p = info.payload();
         let msg = p.downcast_ref::<&str>().copied().or_else(|| p.downcast_ref::<String>().map(String::as_str)).unwrap_or("");
         let at = info.location().map(|l| format!(" ({}:{})", l.file(), l.line())).unwrap_or_default();
-        eprintln!("오류: 예기치 못한 오류 — {msg}{at}");
+        eprintln!("오류: {}", vn::t!("예기치 못한 오류 — {msg}{at}", "Unexpected error: {msg}{at}"));
     }));
 }
 
@@ -554,6 +586,7 @@ fn fail(e: &str) -> ! {
 }
 
 fn main() {
+    vn::lang::ko(); // 언어를 VN_LANG 에 적어 둠(C++ 코어가 읽음)
     report_panics();
     progress::keep_std_handles_private();
     // LibRaw(brew 판)는 OpenMP 로 스레드를 띄움 → 사진 여러 장을 같이 풀 때·엔진 계산과 서로 CPU 를 빼앗음.

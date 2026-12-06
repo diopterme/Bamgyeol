@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use crate::as_le_bytes;
 use crate::engine::{self, Image, Result};
+use crate::lang::tr;
 use crate::media::{self, MediaInfo};
 use crate::photo::{self, OutSettings, Quality};
 
@@ -121,12 +122,12 @@ pub fn from_video(
     pv.close()?;
     let last = if tail.is_some() { &all_acc.codes } else { &tail_acc.codes };
     if last.is_empty() {
-        return Err("완성본에서 장을 못 읽었습니다".into());
+        return Err(tr("완성본에서 장을 못 읽었습니다", "Could not read frames from the final output").into());
     }
     let spart = format!("{out}/{stem}_trails.part.tif");
     write_still(&spart, last, (h, w), &info)?;
     for (a, b) in [(&vpart, &vpath), (&ppart, &ppath), (&spart, &spath)] {
-        std::fs::rename(a, b).map_err(|e| format!("궤적 파일 이름 바꾸기: {e}"))?;
+        std::fs::rename(a, b).map_err(|e| crate::t!("궤적 파일 이름 바꾸기: {e}", "Renaming trails file: {e}"))?;
     }
     Ok(Made { video: Some(vpath), still: spath, preview: Some(ppath) })
 }
@@ -168,7 +169,7 @@ impl Stack {
     /// 한 장 전체를 밝은 쪽만 남기며 쌓음
     fn put_all(&mut self, luma: &[f32], rgb: &[f32], dims: (usize, usize)) -> Result<()> {
         if dims != (self.h, self.w) {
-            return Err("결과 사진 크기가 다릅니다".into());
+            return Err(tr("결과 사진 크기가 다릅니다", "Result photo sizes differ").into());
         }
         for (i, &l) in luma.iter().enumerate() {
             self.put(i, l, &rgb[i * 3..i * 3 + 3]);
@@ -347,14 +348,20 @@ pub fn from_photos(
         }
     }
     if missed > 0 {
-        eprintln!("별 궤적 이어 주기: 하늘을 못 맞춘 사진 사이 {missed}곳은 그대로 둠");
+        eprintln!(
+            "{}",
+            crate::t!(
+                "별 궤적 이어 주기: 하늘을 못 맞춘 사진 사이 {missed}곳은 그대로 둠",
+                "Joining star trails: left {missed} gaps where the sky could not be aligned"
+            )
+        );
     }
-    let Stack { rgb, h, w, .. } = best.ok_or("결과 사진이 없습니다")?;
+    let Stack { rgb, h, w, .. } = best.ok_or(tr("결과 사진이 없습니다", "No result photos"))?;
     let ext = photo::out_ext(&os.target);
     let (path, part) = (format!("{out}/{stem}_trails{ext}"), format!("{out}/{stem}_trails.part{ext}"));
     // 결과 사진은 이미 저장 쪽 밝기·색 → 그대로
     photo::write_image(Path::new(&part), &rgb, h, w, os, (&os.transfer, &os.primaries), src_info.peak, exif_from, 0.0, 1)?;
-    std::fs::rename(&part, &path).map_err(|e| format!("궤적 사진 이름 바꾸기: {e}"))?;
+    std::fs::rename(&part, &path).map_err(|e| crate::t!("궤적 사진 이름 바꾸기: {e}", "Renaming trails photo: {e}"))?;
     Ok(Made { video: None, still: path, preview: None })
 }
 

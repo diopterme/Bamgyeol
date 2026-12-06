@@ -157,7 +157,7 @@ fn near_and_sky(
     stop: &(dyn Fn() -> bool + Sync),
 ) -> Result<(Near, Vec<f32>, bool)> {
     let n = src.info().frames;
-    let gone = || if stop() { Err("그만둠".to_string()) } else { Ok(()) };
+    let gone = || if stop() { Err(vn::lang::tr("그만둠", "Cancelled").to_string()) } else { Ok(()) };
     let mut near = Near::default();
     step("luma", 0, z - a);
     let (near_res, sky_res) = std::thread::scope(|sc| {
@@ -169,7 +169,7 @@ fn near_and_sky(
         if near_res.is_ok() {
             step("sky", 0, 0); // 하늘 지도는 처음부터 같이 돌았음 — 남은 것을 기다림
         }
-        (near_res, sky.join().unwrap_or_else(|_| Err("하늘 지도 스레드 오류".into())))
+        (near_res, sky.join().unwrap_or_else(|_| Err(vn::lang::tr("하늘 지도 스레드 오류", "Sky mask thread error").into())))
     });
     near_res?;
     let (sky, moves) = sky_res?;
@@ -190,7 +190,7 @@ impl Session {
     ) -> Result<Session> {
         let n = src.info().frames;
         if n == 0 {
-            return Err("원본에서 장 수를 알 수 없습니다".into());
+            return Err(vn::lang::tr("원본에서 장 수를 알 수 없습니다", "Can't tell the number of frames in the source").into());
         }
         let r = s.reach() as usize;
         let (lo, hi) = (t.min(n - 1).saturating_sub(r), (t + r).min(n - 1));
@@ -432,7 +432,9 @@ impl Session {
         rough: bool,
     ) -> Result<Region<Vec<u8>>> {
         let (px, h, w, covers) = self.region_pixels(s, t, rect, down, true, full, rough)?;
-        let Pixels::Linear(lin) = px else { return Err("HDR 미리보기 값이 아닙니다".into()) };
+        let Pixels::Linear(lin) = px else {
+            return Err(vn::lang::tr("HDR 미리보기 값이 아닙니다", "Not HDR preview values").into());
+        };
         Ok((crate::avif::encode(&lin, h, w)?, h, w, covers))
     }
 
@@ -448,11 +450,14 @@ impl Session {
     ) -> Result<Region<Pixels>> {
         let n = self.n;
         if t >= n {
-            return Err(format!("장 번호가 범위 밖입니다: {t}"));
+            return Err(vn::t!("장 번호가 범위 밖입니다: {t}", "Frame number out of range: {t}"));
         }
         let info = self.src.info();
         if !rect_fits(rect, down, info.width, info.height) {
-            return Err(format!("미리보기 영역이 장 밖입니다: {rect:?} ÷{down}"));
+            return Err(vn::t!(
+                "미리보기 영역이 장 밖입니다: {rect:?} ÷{down}",
+                "Preview area is outside the frame: {rect:?} ÷{down}"
+            ));
         }
         self.use_scale(if full { 1 } else { self.fast })?;
         if !full && !rough {
@@ -514,7 +519,7 @@ impl Session {
     fn ready_full(&mut self, s: &Settings, t: usize) -> Result<usize> {
         let n = self.n;
         if t >= n {
-            return Err(format!("장 번호가 범위 밖입니다: {t}"));
+            return Err(vn::t!("장 번호가 범위 밖입니다: {t}", "Frame number out of range: {t}"));
         }
         self.use_scale(1)?;
         self.prepare(s, t)?;

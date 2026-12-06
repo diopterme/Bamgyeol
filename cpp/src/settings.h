@@ -4,6 +4,8 @@
 #include <stdexcept>
 #include <string>
 
+#include "lang.h"
+
 namespace vn {
 
 using Triple = std::array<double, 3>;
@@ -30,7 +32,7 @@ inline void parseChoice(const std::string& t, Align& v) {
     v = Align::Sky;
     return;
   }
-  throw std::invalid_argument("align는 ['local', 'none', 'sky'] 중 하나여야 합니다: " + t);
+  throw std::invalid_argument(std::string(tr("align는 ['local', 'none', 'sky'] 중 하나여야 합니다: ", "align must be one of ['local', 'none', 'sky']: ")) + t);
 }
 
 enum class Stack { Echo, Mean, None, Reject, Similar };
@@ -65,7 +67,7 @@ inline void parseChoice(const std::string& t, Stack& v) {
     v = Stack::Similar;
     return;
   }
-  throw std::invalid_argument("stack는 ['echo', 'mean', 'none', 'reject', 'similar'] 중 하나여야 합니다: " + t);
+  throw std::invalid_argument(std::string(tr("stack는 ['echo', 'mean', 'none', 'reject', 'similar'] 중 하나여야 합니다: ", "stack must be one of ['echo', 'mean', 'none', 'reject', 'similar']: ")) + t);
 }
 
 enum class DustMode { Careful, Fast };
@@ -85,7 +87,7 @@ inline void parseChoice(const std::string& t, DustMode& v) {
     v = DustMode::Fast;
     return;
   }
-  throw std::invalid_argument("dust_mode는 ['careful', 'fast'] 중 하나여야 합니다: " + t);
+  throw std::invalid_argument(std::string(tr("dust_mode는 ['careful', 'fast'] 중 하나여야 합니다: ", "dust_mode must be one of ['careful', 'fast']: ")) + t);
 }
 
 enum class Spatial { None, Patch, Pyramid };
@@ -110,7 +112,7 @@ inline void parseChoice(const std::string& t, Spatial& v) {
     v = Spatial::Pyramid;
     return;
   }
-  throw std::invalid_argument("spatial는 ['none', 'patch', 'pyramid'] 중 하나여야 합니다: " + t);
+  throw std::invalid_argument(std::string(tr("spatial는 ['none', 'patch', 'pyramid'] 중 하나여야 합니다: ", "spatial must be one of ['none', 'patch', 'pyramid']: ")) + t);
 }
 
 enum class Device { Both, Cpu, Gpu };
@@ -135,7 +137,7 @@ inline void parseChoice(const std::string& t, Device& v) {
     v = Device::Gpu;
     return;
   }
-  throw std::invalid_argument("device는 ['both', 'cpu', 'gpu'] 중 하나여야 합니다: " + t);
+  throw std::invalid_argument(std::string(tr("device는 ['both', 'cpu', 'gpu'] 중 하나여야 합니다: ", "device must be one of ['both', 'cpu', 'gpu']: ")) + t);
 }
 
 // X(형, 이름, 기본값)
@@ -192,68 +194,68 @@ struct Settings {
 
 inline void validate(const Settings& s) {
   if (!(s.window >= 1 && s.window <= 199))
-    throw std::invalid_argument("window는 1~199 사이여야 합니다: " + std::to_string(s.window));
+    throw std::invalid_argument(std::string(tr("window는 1~199 사이여야 합니다: ", "window must be between 1 and 199: ")) + std::to_string(s.window));
   if (!(s.chroma_window >= 0 && s.chroma_window <= 15))
-    throw std::invalid_argument("chroma_window는 0~15 사이여야 합니다: " + std::to_string(s.chroma_window));
+    throw std::invalid_argument(std::string(tr("chroma_window는 0~15 사이여야 합니다: ", "chroma_window must be between 0 and 15: ")) + std::to_string(s.chroma_window));
   if (!(s.strength >= 0.5 && s.strength <= 6.0))
-    throw std::invalid_argument("strength는 0.5~6.0 사이여야 합니다: " + std::to_string(s.strength));
+    throw std::invalid_argument(std::string(tr("strength는 0.5~6.0 사이여야 합니다: ", "strength must be between 0.5 and 6.0: ")) + std::to_string(s.strength));
   if (!(s.ghost_cut >= 0.0 && s.ghost_cut <= 6.0))
-    throw std::invalid_argument("ghost_cut는 0.0~6.0 사이여야 합니다: " + std::to_string(s.ghost_cut));
+    throw std::invalid_argument(std::string(tr("ghost_cut는 0.0~6.0 사이여야 합니다: ", "ghost_cut must be between 0.0 and 6.0: ")) + std::to_string(s.ghost_cut));
   if (!(s.light_match >= 0 && s.light_match <= 64))
-    throw std::invalid_argument("light_match는 0~64 사이여야 합니다: " + std::to_string(s.light_match));
+    throw std::invalid_argument(std::string(tr("light_match는 0~64 사이여야 합니다: ", "light_match must be between 0 and 64: ")) + std::to_string(s.light_match));
   if (!(s.even_denoise >= 0.0 && s.even_denoise <= 5.0))
-    throw std::invalid_argument("even_denoise는 0.0~5.0 사이여야 합니다: " + std::to_string(s.even_denoise));
+    throw std::invalid_argument(std::string(tr("even_denoise는 0.0~5.0 사이여야 합니다: ", "even_denoise must be between 0.0 and 5.0: ")) + std::to_string(s.even_denoise));
   if (!(s.reject_k >= 1.5 && s.reject_k <= 6.0))
-    throw std::invalid_argument("reject_k는 1.5~6.0 사이여야 합니다: " + std::to_string(s.reject_k));
+    throw std::invalid_argument(std::string(tr("reject_k는 1.5~6.0 사이여야 합니다: ", "reject_k must be between 1.5 and 6.0: ")) + std::to_string(s.reject_k));
   if (!(s.echo_decay >= 0.1 && s.echo_decay <= 1.0))
-    throw std::invalid_argument("echo_decay는 0.1~1.0 사이여야 합니다: " + std::to_string(s.echo_decay));
+    throw std::invalid_argument(std::string(tr("echo_decay는 0.1~1.0 사이여야 합니다: ", "echo_decay must be between 0.1 and 1.0: ")) + std::to_string(s.echo_decay));
   if (!(s.local_reach >= 0 && s.local_reach <= 124))
-    throw std::invalid_argument("local_reach는 0~124 사이여야 합니다: " + std::to_string(s.local_reach));
+    throw std::invalid_argument(std::string(tr("local_reach는 0~124 사이여야 합니다: ", "local_reach must be between 0 and 124: ")) + std::to_string(s.local_reach));
   if (!(s.local_still >= 0.0 && s.local_still <= 10.0))
-    throw std::invalid_argument("local_still는 0.0~10.0 사이여야 합니다: " + std::to_string(s.local_still));
+    throw std::invalid_argument(std::string(tr("local_still는 0.0~10.0 사이여야 합니다: ", "local_still must be between 0.0 and 10.0: ")) + std::to_string(s.local_still));
   if (!(s.flicker_window >= 3 && s.flicker_window <= 31))
-    throw std::invalid_argument("flicker_window는 3~31 사이여야 합니다: " + std::to_string(s.flicker_window));
+    throw std::invalid_argument(std::string(tr("flicker_window는 3~31 사이여야 합니다: ", "flicker_window must be between 3 and 31: ")) + std::to_string(s.flicker_window));
   if (!(s.real_change >= 0.0 && s.real_change <= 1.0))
-    throw std::invalid_argument("real_change는 0.0~1.0 사이여야 합니다: " + std::to_string(s.real_change));
+    throw std::invalid_argument(std::string(tr("real_change는 0.0~1.0 사이여야 합니다: ", "real_change must be between 0.0 and 1.0: ")) + std::to_string(s.real_change));
   if (!(s.flicker_cells >= 2 && s.flicker_cells <= 64))
-    throw std::invalid_argument("flicker_cells는 2~64 사이여야 합니다: " + std::to_string(s.flicker_cells));
+    throw std::invalid_argument(std::string(tr("flicker_cells는 2~64 사이여야 합니다: ", "flicker_cells must be between 2 and 64: ")) + std::to_string(s.flicker_cells));
   if (!(s.flicker_limit >= 0.0 && s.flicker_limit <= 0.5))
-    throw std::invalid_argument("flicker_limit는 0.0~0.5 사이여야 합니다: " + std::to_string(s.flicker_limit));
+    throw std::invalid_argument(std::string(tr("flicker_limit는 0.0~0.5 사이여야 합니다: ", "flicker_limit must be between 0.0 and 0.5: ")) + std::to_string(s.flicker_limit));
   if (!(s.luma_amount >= 0.0 && s.luma_amount <= 3.0))
-    throw std::invalid_argument("luma_amount는 0.0~3.0 사이여야 합니다: " + std::to_string(s.luma_amount));
+    throw std::invalid_argument(std::string(tr("luma_amount는 0.0~3.0 사이여야 합니다: ", "luma_amount must be between 0.0 and 3.0: ")) + std::to_string(s.luma_amount));
   if (!(s.chroma_amount >= 0.0 && s.chroma_amount <= 3.0))
-    throw std::invalid_argument("chroma_amount는 0.0~3.0 사이여야 합니다: " + std::to_string(s.chroma_amount));
+    throw std::invalid_argument(std::string(tr("chroma_amount는 0.0~3.0 사이여야 합니다: ", "chroma_amount must be between 0.0 and 3.0: ")) + std::to_string(s.chroma_amount));
   if (!(s.amount >= 0.0 && s.amount <= 1.0))
-    throw std::invalid_argument("amount는 0.0~1.0 사이여야 합니다: " + std::to_string(s.amount));
+    throw std::invalid_argument(std::string(tr("amount는 0.0~1.0 사이여야 합니다: ", "amount must be between 0.0 and 1.0: ")) + std::to_string(s.amount));
   for (double v : s.by_size)
     if (!(v >= 0.0 && v <= 3.0))
-      throw std::invalid_argument("by_size는 0.0~3.0 사이여야 합니다: " + std::to_string(v));
+      throw std::invalid_argument(std::string(tr("by_size는 0.0~3.0 사이여야 합니다: ", "by_size must be between 0.0 and 3.0: ")) + std::to_string(v));
   if (!(s.edges >= 0.0 && s.edges <= 1.0))
-    throw std::invalid_argument("edges는 0.0~1.0 사이여야 합니다: " + std::to_string(s.edges));
+    throw std::invalid_argument(std::string(tr("edges는 0.0~1.0 사이여야 합니다: ", "edges must be between 0.0 and 1.0: ")) + std::to_string(s.edges));
   if (!(s.sharpen >= 0.0 && s.sharpen <= 1.0))
-    throw std::invalid_argument("sharpen는 0.0~1.0 사이여야 합니다: " + std::to_string(s.sharpen));
+    throw std::invalid_argument(std::string(tr("sharpen는 0.0~1.0 사이여야 합니다: ", "sharpen must be between 0.0 and 1.0: ")) + std::to_string(s.sharpen));
   if (!(s.grain >= 0.0 && s.grain <= 1.0))
-    throw std::invalid_argument("grain는 0.0~1.0 사이여야 합니다: " + std::to_string(s.grain));
+    throw std::invalid_argument(std::string(tr("grain는 0.0~1.0 사이여야 합니다: ", "grain must be between 0.0 and 1.0: ")) + std::to_string(s.grain));
   if (!(s.star_keep >= 0.0 && s.star_keep <= 1.0))
-    throw std::invalid_argument("star_keep는 0.0~1.0 사이여야 합니다: " + std::to_string(s.star_keep));
+    throw std::invalid_argument(std::string(tr("star_keep는 0.0~1.0 사이여야 합니다: ", "star_keep must be between 0.0 and 1.0: ")) + std::to_string(s.star_keep));
   if (!(s.star_boost >= 1.0 && s.star_boost <= 3.0))
-    throw std::invalid_argument("star_boost는 1.0~3.0 사이여야 합니다: " + std::to_string(s.star_boost));
+    throw std::invalid_argument(std::string(tr("star_boost는 1.0~3.0 사이여야 합니다: ", "star_boost must be between 1.0 and 3.0: ")) + std::to_string(s.star_boost));
   if (!(s.dark_fill >= 0.0 && s.dark_fill <= 5.0))
-    throw std::invalid_argument("dark_fill는 0.0~5.0 사이여야 합니다: " + std::to_string(s.dark_fill));
+    throw std::invalid_argument(std::string(tr("dark_fill는 0.0~5.0 사이여야 합니다: ", "dark_fill must be between 0.0 and 5.0: ")) + std::to_string(s.dark_fill));
   if (!(s.jxl_effort >= 1 && s.jxl_effort <= 9))
-    throw std::invalid_argument("jxl_effort는 1~9 사이여야 합니다: " + std::to_string(s.jxl_effort));
+    throw std::invalid_argument(std::string(tr("jxl_effort는 1~9 사이여야 합니다: ", "jxl_effort must be between 1 and 9: ")) + std::to_string(s.jxl_effort));
   if (!(s.jpg_quality >= 1 && s.jpg_quality <= 100))
-    throw std::invalid_argument("jpg_quality는 1~100 사이여야 합니다: " + std::to_string(s.jpg_quality));
+    throw std::invalid_argument(std::string(tr("jpg_quality는 1~100 사이여야 합니다: ", "jpg_quality must be between 1 and 100: ")) + std::to_string(s.jpg_quality));
   if (!(s.heic_quality >= 1 && s.heic_quality <= 100))
-    throw std::invalid_argument("heic_quality는 1~100 사이여야 합니다: " + std::to_string(s.heic_quality));
+    throw std::invalid_argument(std::string(tr("heic_quality는 1~100 사이여야 합니다: ", "heic_quality must be between 1 and 100: ")) + std::to_string(s.heic_quality));
   if (!(s.avif_crf >= 0 && s.avif_crf <= 63))
-    throw std::invalid_argument("avif_crf는 0~63 사이여야 합니다: " + std::to_string(s.avif_crf));
+    throw std::invalid_argument(std::string(tr("avif_crf는 0~63 사이여야 합니다: ", "avif_crf must be between 0 and 63: ")) + std::to_string(s.avif_crf));
   if (!(s.avif_speed >= 0 && s.avif_speed <= 8))
-    throw std::invalid_argument("avif_speed는 0~8 사이여야 합니다: " + std::to_string(s.avif_speed));
+    throw std::invalid_argument(std::string(tr("avif_speed는 0~8 사이여야 합니다: ", "avif_speed must be between 0 and 8: ")) + std::to_string(s.avif_speed));
   if (!(s.jxl_distance >= 0.0 && s.jxl_distance <= 15.0))
-    throw std::invalid_argument("jxl_distance는 0.0~15.0 사이여야 합니다: " + std::to_string(s.jxl_distance));
-  if (s.window % 2 == 0) throw std::invalid_argument("겹칠 장 수는 홀수여야 합니다(가운데 장 기준)");
-  if (s.chroma_window && s.chroma_window % 2 == 0) throw std::invalid_argument("색 겹칠 장 수는 0 이거나 홀수여야 합니다");
+    throw std::invalid_argument(std::string(tr("jxl_distance는 0.0~15.0 사이여야 합니다: ", "jxl_distance must be between 0.0 and 15.0: ")) + std::to_string(s.jxl_distance));
+  if (s.window % 2 == 0) throw std::invalid_argument(tr("겹칠 장 수는 홀수여야 합니다(가운데 장 기준)", "Frames to stack must be odd (centered on the current frame)"));
+  if (s.chroma_window && s.chroma_window % 2 == 0) throw std::invalid_argument(tr("색 겹칠 장 수는 0 이거나 홀수여야 합니다", "Color frames to stack must be 0 or odd"));
 }
 
 // 화면용 설정 표: key·type(bool/int/float/choice/triple)·default·min·max·choices·rule(odd/zero_or_odd)

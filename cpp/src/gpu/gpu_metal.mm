@@ -18,11 +18,14 @@ void compileKernels(Ctx& c) {
   MTLCompileOptions* opt = [MTLCompileOptions new];
   opt.fastMathEnabled = NO; // 근사 수학 끔(나눗셈·제곱근·pow 를 CPU 판과 가깝게)
   id<MTLLibrary> lib = [c.dev newLibraryWithSource:[NSString stringWithUTF8String:KERNELS_SRC] options:opt error:&err];
-  if (!lib) throw std::runtime_error(std::string("GPU 셰이더 컴파일 실패: ") + err.localizedDescription.UTF8String);
+  if (!lib)
+    throw std::runtime_error(std::string(vn::tr("GPU 셰이더 컴파일 실패: ", "GPU shader compile failed: ")) +
+                             err.localizedDescription.UTF8String);
   for (NSString* name in [lib functionNames]) {
     id<MTLComputePipelineState> p = [c.dev newComputePipelineStateWithFunction:[lib newFunctionWithName:name]
                                                                          error:&err];
-    if (!p) throw std::runtime_error(std::string("GPU 파이프라인 실패: ") + name.UTF8String);
+    if (!p)
+      throw std::runtime_error(std::string(vn::tr("GPU 파이프라인 실패: ", "GPU pipeline failed: ")) + name.UTF8String);
     c.ps[name.UTF8String] = p;
   }
 }
@@ -54,7 +57,9 @@ Ctx& ctx() {
 }
 
 [[noreturn]] void noMemory(size_t bytes) {
-  throw OutOfMemory("GPU(Metal) 메모리를 못 잡았습니다(out of memory): " + std::to_string(bytes >> 20) + "MB");
+  throw OutOfMemory(vn::tr("GPU(Metal) 메모리를 못 잡았습니다(out of memory): ",
+                           "Could not allocate GPU (Metal) memory (out of memory): ") +
+                    std::to_string(bytes >> 20) + "MB");
 }
 
 id<MTLBuffer> checked(id<MTLBuffer> b, size_t bytes) {

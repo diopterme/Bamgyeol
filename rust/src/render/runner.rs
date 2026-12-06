@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 
 use crate::disk;
 use crate::engine::{Result, Settings};
+use crate::lang::tr;
 use crate::media::MediaInfo;
 use crate::progress::{self, say};
 
@@ -129,7 +130,7 @@ impl<'a> Runner<'a> {
     fn spawn_chunk(&self, batch: Vec<(usize, usize)>, on_gpu: bool) -> Result<Running> {
         let (a, out) = (batch[0].0, self.out);
         let logp = format!("{out}/chunks/{a:05}.log");
-        let log = io(File::create(&logp), "조각 기록 파일")?;
+        let log = io(File::create(&logp), tr("조각 기록 파일", "Chunk log file"))?;
         let p: &MemPlan = if self.strip_retry.contains(&a) { &self.plan.strip_pm } else { &self.plan.pm };
         let mut c = step_cmd("chunk", self.path, self.info, out, on_gpu)?;
         c.args(batch.iter().flat_map(|(x, y)| [x.to_string(), y.to_string()]));
@@ -148,12 +149,13 @@ impl<'a> Runner<'a> {
                 c.arg(flag);
             }
         }
-        c.stdout(Stdio::piped()).stderr(Stdio::from(io(log.try_clone(), "조각 기록 파일")?));
+        c.stdout(Stdio::piped()).stderr(Stdio::from(io(log.try_clone(), tr("조각 기록 파일", "Chunk log file"))?));
         if self.plan.give_back && std::env::var_os("MallocLargeCache").is_none() {
             c.env("MallocLargeCache", "0");
         }
         let (mut child, keep) = spawn_watched(c)?;
-        let (cout, tx) = (child.stdout.take().ok_or("조각 출력 연결 실패")?, self.etx.clone());
+        let (cout, tx) =
+            (child.stdout.take().ok_or(tr("조각 출력 연결 실패", "Could not connect chunk output"))?, self.etx.clone());
         std::thread::spawn(move || relay(cout, log, tx));
         say("", json!({"ev": "chunk", "chunk": a, "state": "start", "device": if on_gpu { "gpu" } else { "cpu" }}));
         Ok(Running { left: batch, log: logp, child, on_gpu, _stdin: keep })
@@ -176,7 +178,10 @@ impl<'a> Runner<'a> {
             r.left.remove(0);
             let (next, gpu) = (r.left.first().map(|c| c.0), r.on_gpu);
             let left = self.chunks_left();
-            say(&format!("조각 {a} 끝 (남은 {left})"), json!({"ev": "chunk", "chunk": a, "state": "done", "chunks_left": left}));
+            say(
+                &crate::t!("조각 {a} 끝 (남은 {left})", "Chunk {a} done ({left} left)"),
+                json!({"ev": "chunk", "chunk": a, "state": "done", "chunks_left": left}),
+            );
             if let Some(n) = next {
                 say("", json!({"ev": "chunk", "chunk": n, "state": "start", "device": if gpu { "gpu" } else { "cpu" }}));
             }
@@ -210,8 +215,9 @@ impl<'a> Runner<'a> {
         for r in &mut self.running {
             let _ = r.child.kill();
         }
-        Err(format!(
+        Err(crate::t!(
             "{}분 동안 한 장도 못 끝내 멈춘 것으로 보고 그만뒀습니다: {}/chunks 기록 확인",
+            "No frame finished in {} min, so it was treated as stuck and stopped: check the logs in {}/chunks",
             CHUNK_STALL.as_secs() / 60,
             self.out
         ))
@@ -241,7 +247,7 @@ impl<'a> Runner<'a> {
     fn reap(&mut self) -> Result<()> {
         let mut i = 0;
         while i < self.running.len() {
-            match io(self.running[i].child.try_wait(), "조각 확인")? {
+            match io(self.running[i].child.try_wait(), tr("조각 확인", "Checking chunk"))? {
                 Some(st) => {
                     let r = self.running.remove(i);
                     self.finished(r, st)?;
@@ -265,11 +271,11 @@ impl<'a> Runner<'a> {
             return self.retry_or_fail(a, b, &log, st, on_gpu);
         }
         if !st.success() {
-            return Err(failed("조각 실패", &log, &st));
+            return Err(failed(tr("조각 실패", "Chunk failed"), &log, &st));
         }
         for (a, _) in left {
             say(
-                &format!("조각 {a} 끝 (남은 {})", self.plan.todo.len()),
+                &crate::t!("조각 {a} 끝 (남은 {})", "Chunk {a} done ({} left)", self.plan.todo.len()),
                 json!({"ev": "chunk", "chunk": a, "state": "done", "chunks_left": self.chunks_left()}),
             );
         }
@@ -284,8 +290,8 @@ impl<'a> Runner<'a> {
         let oom = out_of_memory(text, &st);
         if oom.any && !self.plan.pm.strips && self.strip_retry.insert(a) {
             say(
-                &format!("조각 {a}: 메모리가 모자라 띠 처리로 다시"),
-                json!({"ev": "note", "text": "메모리가 모자라 이 부분은 나눠 계산으로 다시 돌립니다"}),
+                &crate::t!("조각 {a}: 메모리가 모자라 띠 처리로 다시", "Chunk {a}: out of memory, retrying in strips"),
+                json!({"ev": "note", "text": tr("메모리가 모자라 이 부분은 나눠 계산으로 다시 돌립니다", "Out of memory, so this part is being redone in strips")}),
             );
             self.plan.todo.insert(0, (a, b));
             return Ok(());
@@ -293,8 +299,11 @@ impl<'a> Runner<'a> {
         if oom.gpu && on_gpu && self.cpu_retry.insert(a) {
             self.strip_retry.insert(a);
             say(
-                &format!("조각 {a}: 띠로도 GPU 메모리가 모자라 CPU 로 다시"),
-                json!({"ev": "note", "text": "그래픽 카드 메모리가 모자라 이 부분은 CPU 로 다시 돌립니다(느림)"}),
+                &crate::t!(
+                    "조각 {a}: 띠로도 GPU 메모리가 모자라 CPU 로 다시",
+                    "Chunk {a}: out of GPU memory even in strips, retrying on CPU"
+                ),
+                json!({"ev": "note", "text": tr("그래픽 카드 메모리가 모자라 이 부분은 CPU 로 다시 돌립니다(느림)", "Out of graphics card memory, so this part is being redone on the CPU (slow)")}),
             );
             self.plan.todo.insert(0, (a, b));
             return Ok(());
@@ -303,6 +312,6 @@ impl<'a> Runner<'a> {
         if disk::is_full_text(text) || disk::free_gb(self.out).is_some_and(|f| f < reserve) {
             return Err(disk::full_msg(self.out, Some(reserve)));
         }
-        Err(failed(&format!("조각 {a} 실패"), log, &st))
+        Err(failed(&crate::t!("조각 {a} 실패", "Chunk {a} failed"), log, &st))
     }
 }

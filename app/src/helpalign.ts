@@ -1,5 +1,6 @@
 // 정렬 탭 손잡이 ⓘ 그림 대본: 찾는 거리·가만히 두는 정도(움직임 정렬). 폭 720 × 높이 340.
 import { HC, fadeIn, type Stage } from "./helppics";
+import { t } from "./i18n";
 import type { Chapter } from "./helpstories";
 
 const { RED, OK, WARN, SUB } = HC;
@@ -40,9 +41,9 @@ async function search(s: Stage, half: number, dx: number, end: string) {
   backdrop(s);
   cloud(s, PX, PY, 1);
   const next = cloud(s, PX + dx, PY, 0.5);
-  label(s, PX, PY - 60, "이 장");
-  const nl = label(s, PX + dx, PY - 60, "옆 장");
-  s.say(`옆 장에서 구름이 오른쪽으로 움직였어요. 지금은 <b>두 겹</b>이에요.`);
+  label(s, PX, PY - 60, t("이 장", "This frame"));
+  const nl = label(s, PX + dx, PY - 60, t("옆 장", "Next frame"));
+  s.say(t(`옆 장에서 구름이 오른쪽으로 움직였어요. 지금은 <b>두 겹</b>이에요.`, `In the next frame the cloud moved right. Now it looks <b>doubled</b>.`));
   await s.wait(2000);
   const box = s.el("rect", {
     x: PX - P / 2 - half,
@@ -57,7 +58,12 @@ async function search(s: Stage, half: number, dx: number, end: string) {
     opacity: 0,
   });
   square(s, PX, PY, WARN);
-  s.say(`<span class="y">노란 네모</span> 안에서만 이 조각과 닮은 자리를 찾아요.`);
+  s.say(
+    t(
+      `<span class="y">노란 네모</span> 안에서만 이 조각과 닮은 자리를 찾아요.`,
+      `It looks for a spot that matches this patch only inside the <span class="y">yellow box</span>.`,
+    ),
+  );
   await fadeIn(s, box, 400);
   await s.wait(900);
   const probe = square(s, PX, PY, "#ffffffaa", 2);
@@ -70,7 +76,7 @@ async function search(s: Stage, half: number, dx: number, end: string) {
     });
   }
   probe.setAttribute("stroke", found ? OK : RED);
-  label(s, Number(probe.getAttribute("x")) + P / 2, PY + 52, found ? "찾음" : "못 찾음", found ? OK : RED);
+  label(s, Number(probe.getAttribute("x")) + P / 2, PY + 52, found ? t("찾음", "Found") : t("못 찾음", "Not found"), found ? OK : RED);
   if (found) {
     await s.wait(500);
     await s.tween(1200, t => {
@@ -81,22 +87,46 @@ async function search(s: Stage, half: number, dx: number, end: string) {
   s.say(end);
 }
 export const reachCh: Chapter[] = [
-  ["좁게", s => search(s, 70, 150, `구름이 네모 밖으로 가서 <b>못 찾아요.</b> 그래서 <b>두 겹</b>으로 남아요.`)],
-  ["넓게", s => search(s, 190, 150, `멀리 간 구름도 찾아서 <b>한 겹</b>으로 맞춰요. 대신 조금 느려지고, 닮은 다른 자리를 잡을 수도 있어요.`)],
   [
-    "자동",
+    t("좁게", "Narrow"),
+    s =>
+      search(
+        s,
+        70,
+        150,
+        t(
+          `구름이 네모 밖으로 가서 <b>못 찾아요.</b> 그래서 <b>두 겹</b>으로 남아요.`,
+          `The cloud moved outside the box, so it <b>can't be found</b>. It stays <b>doubled</b>.`,
+        ),
+      ),
+  ],
+  [
+    t("넓게", "Wide"),
+    s =>
+      search(
+        s,
+        190,
+        150,
+        t(
+          `멀리 간 구름도 찾아서 <b>한 겹</b>으로 맞춰요. 대신 조금 느려지고, 닮은 다른 자리를 잡을 수도 있어요.`,
+          `It finds the cloud even when it moved far and lines it up into <b>one layer</b>. But it gets a little slower, and it may lock onto a different spot that just looks similar.`,
+        ),
+      ),
+  ],
+  [
+    t("자동", "Auto"),
     async s => {
       backdrop(s);
       cloud(s, AX, PY, 1);
       for (const [dx, op, name] of [
-        [80, 0.55, "1장 옆"],
-        [170, 0.35, "2장 옆"],
+        [80, 0.55, t("1장 옆", "1 frame away")],
+        [170, 0.35, t("2장 옆", "2 frames away")],
       ] as const) {
         cloud(s, AX + dx, PY, op);
         label(s, AX + dx, PY + 66, name);
       }
-      label(s, AX, PY - 60, "이 장");
-      s.say(`멀리 떨어진 장일수록 구름이 <b>더 많이</b> 움직여요.`);
+      label(s, AX, PY - 60, t("이 장", "This frame"));
+      s.say(t(`멀리 떨어진 장일수록 구름이 <b>더 많이</b> 움직여요.`, `The farther away a frame is, the <b>more</b> the cloud has moved.`));
       await s.wait(2000);
       for (const [half, w] of [
         [100, 2],
@@ -115,7 +145,12 @@ export const reachCh: Chapter[] = [
         });
         await fadeIn(s, box, 400);
       }
-      s.say(`자동이면 <b>겹칠 장 수</b>에 맞춰, 가장 먼 장까지 찾을 만큼 네모를 정해요. 보통은 자동으로 둬요.`);
+      s.say(
+        t(
+          `자동이면 <b>겹칠 장 수</b>에 맞춰, 가장 먼 장까지 찾을 만큼 네모를 정해요. 보통은 자동으로 둬요.`,
+          `On Auto, the box size follows <b>frames to stack</b>, big enough to reach the farthest frame. Usually leave it on Auto.`,
+        ),
+      );
     },
   ],
 ];
@@ -139,13 +174,13 @@ async function judge(s: Stage, better: number, pct: number) {
     s.txt(name, { x: BX[i], y: BY + 22, "text-anchor": "middle", fill: SUB, "font-size": 14 }, g);
     return h;
   };
-  s.txt("잘 맞는 정도", { x: 555, y: 40, "text-anchor": "middle", fill: SUB, "font-size": 14 }, g);
-  bar(0, 100, "그대로");
-  const h = bar(1, 100 + better, "밀어 봄");
+  s.txt(t("잘 맞는 정도", "How well it matches"), { x: 555, y: 40, "text-anchor": "middle", fill: SUB, "font-size": 14 }, g);
+  bar(0, 100, t("그대로", "Stay"));
+  const h = bar(1, 100 + better, t("밀어 봄", "Shifted"));
   s.txt(`+${better}%`, { x: BX[1], y: BY - h - 8, "text-anchor": "middle" }, g);
   const ty = BY - BASE - pct * PER;
   s.el("line", { x1: 450, x2: 670, y1: ty, y2: ty, stroke: WARN, "stroke-width": 2.5, "stroke-dasharray": "8 5" }, g);
-  s.txt(`${pct}% 넘어야 밂`, { x: 455, y: ty - 8, fill: WARN, "font-size": 13 }, g);
+  s.txt(t(`${pct}% 넘어야 밂`, `Shifts only above ${pct}%`), { x: 455, y: ty - 8, fill: WARN, "font-size": 13 }, g);
   await fadeIn(s, g, 400);
   await s.wait(900);
   return better > pct;
@@ -154,15 +189,22 @@ async function stillNoise(s: Stage, pct: number) {
   backdrop(s);
   noiseSky(s);
   const piece = square(s, PX, PY, WARN);
-  label(s, PX, PY + 52, "빈 하늘 조각");
-  s.say(`빈 하늘이에요. 노이즈 때문에 옆자리가 <b>1%</b> 더 잘 맞아 보여요.`);
+  label(s, PX, PY + 52, t("빈 하늘 조각", "Empty sky patch"));
+  s.say(
+    t(`빈 하늘이에요. 노이즈 때문에 옆자리가 <b>1%</b> 더 잘 맞아 보여요.`, `This is empty sky. Because of noise, the spot next to it looks <b>1%</b> better.`),
+  );
   await s.wait(1600);
   const moves = await judge(s, 1, pct);
   if (moves) {
     for (const dx of [5, -4, 3, -5, 0]) await s.tween(160, t => at(piece, dx * t, 0));
-    s.say(`조금이라도 더 맞으면 밀어서, 빈 하늘이 <b>이리저리 흔들려요.</b>`);
+    s.say(t(`조금이라도 더 맞으면 밀어서, 빈 하늘이 <b>이리저리 흔들려요.</b>`, `It shifts for even a tiny gain, so the empty sky <b>wobbles around</b>.`));
   } else {
-    s.say(`1%는 기준을 못 넘어서 <b>그대로 둬요.</b> 빈 하늘이 흔들리지 않아요.`);
+    s.say(
+      t(
+        `1%는 기준을 못 넘어서 <b>그대로 둬요.</b> 빈 하늘이 흔들리지 않아요.`,
+        `1% doesn't clear the bar, so it <b>stays put</b>. The empty sky doesn't wobble.`,
+      ),
+    );
   }
 }
 async function stillCloud(s: Stage, pct: number, better: number, dx: number) {
@@ -170,18 +212,23 @@ async function stillCloud(s: Stage, pct: number, better: number, dx: number) {
   cloud(s, PX, PY, 1);
   const next = cloud(s, PX + dx, PY, 0.5);
   square(s, PX, PY, WARN);
-  s.say(`구름이 진짜 움직였어요. 옆자리가 <b>${better}%</b> 더 잘 맞아요.`);
+  s.say(t(`구름이 진짜 움직였어요. 옆자리가 <b>${better}%</b> 더 잘 맞아요.`, `The cloud really moved. The spot next to it matches <b>${better}%</b> better.`));
   await s.wait(1600);
   if (await judge(s, better, pct)) {
     await s.tween(900, t => at(next, PX + dx * (1 - t), PY));
-    s.say(`기준을 넘어서 <b>밀어 맞춰요.</b> 구름이 한 겹이 돼요.`);
+    s.say(t(`기준을 넘어서 <b>밀어 맞춰요.</b> 구름이 한 겹이 돼요.`, `It clears the bar, so it <b>shifts to match</b>. The cloud becomes one layer.`));
   } else {
-    s.say(`기준을 못 넘어서 안 밀어요. 천천히 움직이는 구름은 <b>두 겹</b>으로 남을 수 있어요.`);
+    s.say(
+      t(
+        `기준을 못 넘어서 안 밀어요. 천천히 움직이는 구름은 <b>두 겹</b>으로 남을 수 있어요.`,
+        `It doesn't clear the bar, so it doesn't shift. A slow cloud can stay <b>doubled</b>.`,
+      ),
+    );
   }
 }
 export const stillCh: Chapter[] = [
   ["0%", s => stillNoise(s, 0)],
-  ["3% (기본)", s => stillNoise(s, 3)],
-  ["3%, 구름", s => stillCloud(s, 3, 15, 40)],
-  ["10%, 느린 구름", s => stillCloud(s, 10, 6, 20)],
+  [t("3% (기본)", "3% (default)"), s => stillNoise(s, 3)],
+  [t("3%, 구름", "3%, cloud"), s => stillCloud(s, 3, 15, 40)],
+  [t("10%, 느린 구름", "10%, slow cloud"), s => stillCloud(s, 10, 6, 20)],
 ];

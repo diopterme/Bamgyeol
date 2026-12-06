@@ -12,6 +12,7 @@
 #include "even.h"
 #include "filters.h"
 #include "gpu/gpu.h"
+#include "lang.h"
 #include "noise_profile.h"
 #include "parallel.h"
 #include "prof.h"
@@ -473,7 +474,9 @@ struct StripMix {
 static void detailTables(std::vector<std::vector<float>>& eSamples, const BinnedGuide& bins, const NoiseProfile& capP,
                          std::vector<std::vector<double>>& medT, std::vector<std::vector<double>>& sigT) {
   for (size_t k = 0; k < eSamples.size(); ++k) {
-    if (eSamples[k].size() != bins.samples()) throw std::logic_error("띠 처리: 결 어긋남 표본 수가 다릅니다");
+    if (eSamples[k].size() != bins.samples())
+      throw std::logic_error(
+          vn::tr("띠 처리: 결 어긋남 표본 수가 다릅니다", "Strip processing: texture mismatch sample count differs"));
     auto ms = detailTop(bins.medMad([&](size_t s) { return eSamples[k][s]; }), bins.binCenters(), capP);
     medT[k] = std::move(ms[0]);
     sigT[k] = std::move(ms[1]);

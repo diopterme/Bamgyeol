@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { drawThumb, type FlickerData, type Thumbs } from "./api";
 import type { Ctx } from "./App";
 import { minutesLeft } from "./util";
+import { t as tr } from "./i18n";
 
 /** 전체 밝기를 아직 안 훑었을 때 그래프 자리: "밝기 먼저 훑기" 버튼 / 훑는 중이면 진행 */
 export function ScanAll({ c }: { c: Ctx }) {
@@ -13,11 +14,13 @@ export function ScanAll({ c }: { c: Ctx }) {
     return (
       <div className="scanall">
         <span>
-          깜빡임 재는 중 {f.done}/{f.total}장{left !== null ? `, 남은 시간 약 ${Math.max(1, Math.round(left))}분` : ""}. 끝나면 그래프가 생기고 미리보기를 다시
-          그려요.
+          {tr(
+            `깜빡임 재는 중 ${f.done}/${f.total}장${left !== null ? `, 남은 시간 약 ${Math.max(1, Math.round(left))}분` : ""}. 끝나면 그래프가 생기고 미리보기를 다시 그려요.`,
+            `Measuring flicker ${f.done}/${f.total} frames${left !== null ? `, about ${Math.max(1, Math.round(left))} min left` : ""}. When it's done, the graph appears and the preview redraws.`,
+          )}
         </span>
         <button className="btn sm" onClick={c.stopScan}>
-          그만두기
+          {tr("그만두기", "Cancel")}
         </button>
         <i style={{ width: `${(f.done / Math.max(1, f.total)) * 100}%` }} />
       </div>
@@ -25,9 +28,14 @@ export function ScanAll({ c }: { c: Ctx }) {
   }
   return (
     <div className="scanall">
-      <span>깜빡임을 아직 안 쟀어요. 지금 미리보기는 보는 장 근처만 재서 밝기를 맞춰요. 그래서 완성본과 조금 다를 수 있어요.</span>
+      <span>
+        {tr(
+          "깜빡임을 아직 안 쟀어요. 지금 미리보기는 보는 장 근처만 재서 밝기를 맞춰요. 그래서 완성본과 조금 다를 수 있어요.",
+          "Flicker isn't measured yet. The preview only measures frames near the one you're viewing to match brightness, so it may differ a little from the final output.",
+        )}
+      </span>
       <button className="btn sm" onClick={c.scanAll}>
-        깜빡임 재기 <span className="cnt">{c.info?.frames ?? 0}장</span>
+        {tr("깜빡임 재기", "Measure flicker")} <span className="cnt">{tr(`${c.info?.frames ?? 0}장`, `${c.info?.frames ?? 0} frames`)}</span>
       </button>
     </div>
   );
@@ -144,7 +152,7 @@ export function Timeline({ n, t, setT, th, flk, win, chroma, range, setRange }: 
       >
         <canvas ref={cv} />
         <div className="rng" style={{ left: `${(range[0] / n) * 100}%`, width: `${(range[1] / n) * 100}%` }}>
-          <b>시험 구간 {range[1]}장</b>
+          <b>{tr(`시험 구간 ${range[1]}장`, `Test range ${range[1]} frames`)}</b>
         </div>
         <div className="ph" style={{ left: `${(t / Math.max(1, n - 1)) * 100}%` }} />
       </div>

@@ -161,8 +161,9 @@ std::vector<float> rankCore(RankArgs a, const std::vector<int>& qStart, std::vec
   unsigned maskAbove = 0;
   for (int pass = 0; pass < host::RANK_PASSES; ++pass) {
     int nb = 1 << host::RANK_WIDTHS[pass];
-    check(cudaMemcpyAsync(preB.p, prefix.data(), nq * sizeof(unsigned), cudaMemcpyHostToDevice, stream()), "올리기");
-    check(cudaMemsetAsync(histB.p, 0, nq * NB * sizeof(unsigned), stream()), "지우기");
+    check(cudaMemcpyAsync(preB.p, prefix.data(), nq * sizeof(unsigned), cudaMemcpyHostToDevice, stream()),
+          vn::tr("올리기", "upload"));
+    check(cudaMemsetAsync(histB.p, 0, nq * NB * sizeof(unsigned), stream()), vn::tr("지우기", "clear"));
     a.maskAbove = maskAbove, a.shift = host::RANK_SHIFTS[pass], a.nb = nb;
     rankHist<<<unsigned((a.count + 255) / 256), 256, 0, stream()>>>(a);
     downTo(hist.data(), histB, nq * NB * sizeof(unsigned));
@@ -181,7 +182,8 @@ std::vector<float> rankSelect(const std::vector<const Plane*>& planes, const Sam
                               int tf, const std::vector<float>& centers) {
   VN_PROF("gpu.rankSelect");
   CallScope cs("rankSelect");
-  if (planes.empty() || planes.size() > size_t(RANK_MAX_PLANES)) throw std::logic_error("GPU 순위 고르기: 평면 1~16장");
+  if (planes.empty() || planes.size() > size_t(RANK_MAX_PLANES))
+    throw std::logic_error(vn::tr("GPU 순위 고르기: 평면 1~16장", "GPU rank select: 1 to 16 planes"));
   size_t nq = queries.size();
   std::vector<float> out(nq);
   if (nq == 0) return out;

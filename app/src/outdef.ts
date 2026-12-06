@@ -1,6 +1,7 @@
 // 저장 형식 기본값: 환경설정에 영상·사진 묶음 따로 정해 두면
 // 원본을 열 때 저장 탭이 그 값으로 시작하고, 저장 탭에서 바꾸면 그 작업만. 못 담는 조합은 담을 수 있는 형식으로 바꾸고 알림.
 import type { Info, Job } from "./api";
+import { t } from "./i18n.ts";
 
 export type VFmt = "prores" | "hevc" | "h264";
 /** out: 영상 원본 = video·frames(낱장 사진), 사진 묶음 = photos·both(사진 + 영상)·video(영상만).
@@ -58,11 +59,11 @@ export const VPROF: Record<VFmt, [string, string][]> = {
 };
 // 화질 숫자(CRF, 작을수록 좋고 파일 큼) 눈금 — 기본 14 = 예전 고정값
 export const CRF_MARKS: [string, number][] = [
-  ["작게", 28],
-  ["낮음", 23],
-  ["보통", 18],
-  ["높음", 14],
-  ["최고", 10],
+  [t("작게", "Small"), 28],
+  [t("낮음", "Low"), 23],
+  [t("보통", "Medium"), 18],
+  [t("높음", "High"), 14],
+  [t("최고", "Best"), 10],
 ];
 export const CRF_DEF = 14,
   CRF_MAX = 51;
@@ -120,19 +121,26 @@ export function fit(o: Out, i: Info): { o: Out; notes: string[] } {
     notes: string[] = [];
   const e = eff(n, i);
   if (e.withVideo && n.vfmt !== "prores" && e.big) {
-    notes.push(`기본값 ${VNAME[n.vfmt]} 는 8K 까지라 이 원본은 ProRes 로 저장해요.`);
+    notes.push(
+      t(
+        `기본값 ${VNAME[n.vfmt]} 는 8K 까지라 이 원본은 ProRes 로 저장해요.`,
+        `The default ${VNAME[n.vfmt]} only goes up to 8K, so this source is saved as ProRes.`,
+      ),
+    );
     n.vfmt = "prores";
   } else if (e.withVideo && n.vfmt === "h264" && e.hdr && n.vtone !== "sdr") {
-    notes.push("기본값 H.264 는 HDR 을 못 담아 이 원본은 HEVC 로 저장해요.");
+    notes.push(t("기본값 H.264 는 HDR 을 못 담아 이 원본은 HEVC 로 저장해요.", "The default H.264 can't hold HDR, so this source is saved as HEVC."));
     n.vfmt = "hevc";
   }
   if (e.photoOut && e.target === "jpg" && e.hdr && n.ptone !== "sdr") {
-    notes.push("기본값 JPG 는 HDR 을 못 담아 이 원본은 JXL 로 저장해요.");
+    notes.push(t("기본값 JPG 는 HDR 을 못 담아 이 원본은 JXL 로 저장해요.", "The default JPG can't hold HDR, so this source is saved as JXL."));
     n.pfmt = "jxl";
   }
   const f = eff(n, i);
   if (f.photoOut && f.pTone !== "sdr" && f.pBits < 10 && f.fbits[0] >= 10) {
-    notes.push(`HDR 은 10비트 이상이 필요해 이 원본은 ${f.fbits[0]}비트로 저장해요.`);
+    notes.push(
+      t(`HDR 은 10비트 이상이 필요해 이 원본은 ${f.fbits[0]}비트로 저장해요.`, `HDR needs 10 bits or more, so this source is saved at ${f.fbits[0]} bits.`),
+    );
     n.pbits = null;
   }
   return { o: n, notes };
@@ -160,8 +168,8 @@ export function jobFields(o: Out, i: Info): Partial<Job> {
 export function outLabel(o: Out, i: Info): string {
   const e = eff(o, i);
   const v = vName(o, e);
-  if (!e.photoOut) return e.photo ? `영상만 ${v}` : v;
-  return `${o.out === "frames" ? "낱장 " : ""}${e.target.toUpperCase()}${e.withVideo ? ` + 영상 ${v}` : ""}`;
+  if (!e.photoOut) return e.photo ? `${t("영상만", "Video only")} ${v}` : v;
+  return `${o.out === "frames" ? t("낱장 ", "Frames: ") : ""}${e.target.toUpperCase()}${e.withVideo ? ` + ${t("영상", "video")} ${v}` : ""}`;
 }
 
 /** 영상 형식 + 프로파일 + 비트 한 마디(작업 줄·저장 탭 요약) */
@@ -169,7 +177,7 @@ export function vName(o: Out, e: ReturnType<typeof eff>): string {
   const p = VPROF[o.vfmt].find(([, v]) => v === e.vProf)?.[0] ?? "";
   // HEVC 프로파일 이름에 비트가 들어 있음(Main = 8비트)
   return (
-    `${VNAME[o.vfmt]} ${o.vfmt === "h264" ? "" : p + " "}${o.vfmt === "hevc" ? (e.vb === 8 ? "(8비트)" : "") : `${e.vb}비트`}`.trim() +
-    (e.vCrf !== null ? ` · 화질 ${e.vCrf}` : "")
+    `${VNAME[o.vfmt]} ${o.vfmt === "h264" ? "" : p + " "}${o.vfmt === "hevc" ? (e.vb === 8 ? t("(8비트)", "(8-bit)") : "") : `${e.vb}${t("비트", "-bit")}`}`.trim() +
+    (e.vCrf !== null ? ` · ${t("화질", "quality")} ${e.vCrf}` : "")
   );
 }

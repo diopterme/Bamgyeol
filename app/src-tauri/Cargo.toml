@@ -2,6 +2,8 @@
 name = "vn-app"
 version = "0.1.0"
 edition = "2021"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/diopterme/bamgyeol"
 description = "밤결(Bamgyeol) 앱 화면(Tauri). 계산은 vn 엔진, 완성본은 vn-render 를 따로 띄움"
 
 # 실행 파일 이름 = 앱 이름 — 맥 .app 안·윈도우 .exe

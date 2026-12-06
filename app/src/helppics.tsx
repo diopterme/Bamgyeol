@@ -2,6 +2,7 @@
 // 그림 아래 글이 단계마다 바뀜, 한 번 돌고 멈춤 + 다시 보기. 그림 대본은 helpstories.ts.
 import { useEffect, useRef, useState } from "react";
 import { alignCh, flickerCh, noiseCh, skyCh, type Chapter } from "./helpstories";
+import { t } from "./i18n";
 
 const NS = "http://www.w3.org/2000/svg";
 export const CANCEL = Symbol("cancel");
@@ -88,7 +89,7 @@ function HelpStory({ chapters, h }: { chapters: Chapter[]; h: number }) {
       <svg ref={svg} viewBox={`0 0 720 ${h}`} aria-hidden="true" />
       <div className="say" ref={say} />
       <button className="replay" onClick={() => play(cur)}>
-        ↻ 다시 보기
+        {t("↻ 다시 보기", "↻ Replay")}
       </button>
     </div>
   );

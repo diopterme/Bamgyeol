@@ -27,15 +27,19 @@ import { AdjustTab } from "./tabs/AdjustTab";
 import { SaveTab } from "./tabs/SaveTab";
 import { SetTab } from "./tabs/SetTab";
 import { ServerPicker } from "./ServerPicker";
+import { KO, t } from "./i18n";
 
 const TABS: [Tab, string, IconName][] = [
-  ["open", "열기", "open"],
-  ["prep", "정렬", "prep"],
-  ["adj", "섞기·미리보기", "adj"],
-  ["save", "저장·작업", "save"],
-  ["set", "환경설정", "set"],
+  ["open", t("열기", "Open"), "open"],
+  ["prep", t("정렬", "Align"), "prep"],
+  ["adj", t("섞기·미리보기", "Blend · Preview"), "adj"],
+  ["save", t("저장·작업", "Save · Jobs"), "save"],
+  ["set", t("환경설정", "Settings"), "set"],
 ];
 const TOAST_MS = 2600;
+// index.html 은 lang="ko" 고정 → 고른 언어로
+document.documentElement.lang = KO ? "ko" : "en";
+if (!KO) document.title = "Bamgyeol: night sky noise removal";
 
 // 앱 자동 시험(auto.ts)이 이 모양 그대로 씀 — 필드 이름을 바꾸면 auto.ts 도 같이
 export type Ctx = {
@@ -153,7 +157,7 @@ function TabBar({ tab, setTab, ready }: { tab: Tab; setTab: (t: Tab) => void; re
           className={"tab" + (tab === id ? " on" : "")}
           onClick={() => setTab(id)}
           disabled={(id === "prep" || id === "adj") && !ready}
-          title={(id === "prep" || id === "adj") && !ready ? "원본을 열고 훑기가 끝나면 열려요" : ""}
+          title={(id === "prep" || id === "adj") && !ready ? t("원본을 열고 훑기가 끝나면 열려요", "Opens after you open a source and the scan finishes") : ""}
         >
           <Icon name={ic} />
           <span>{id === "set" ? name : `${i + 1} ${name}`}</span>

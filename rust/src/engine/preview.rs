@@ -3,6 +3,7 @@ use std::ffi::c_int;
 use std::ptr;
 
 use super::{check, cstr, ffi, last_error, profile_len, Image, Result, Settings, SKY_MOTION_LEN};
+use crate::lang::tr;
 
 pub struct PreviewSetup<'a> {
     pub transfer: &'a str,
@@ -96,7 +97,9 @@ impl Preview {
         linear: bool,
     ) -> Result<(Pixels, usize, usize)> {
         if down < 1 || w < down || h < down {
-            return Err("미리보기 영역이 너무 작거나 down 이 잘못됐습니다".into());
+            return Err(
+                tr("미리보기 영역이 너무 작거나 down 이 잘못됐습니다", "Preview area is too small or down is invalid").into()
+            );
         }
         let n = (h / down) as usize * (w / down) as usize * 3;
         let mut px = if linear { Pixels::Linear(vec![0f32; n]) } else { Pixels::Sdr(vec![0u8; n]) };
@@ -159,7 +162,7 @@ impl Preview {
     /// 손으로 잰 노이즈 기록을 미리보기에 고정(None = 자동)
     pub fn fix_profiles(&mut self, data: Option<&[f64]>) -> Result<()> {
         if data.is_some_and(|d| d.len() != profile_len()) {
-            return Err("노이즈 기록 크기가 다릅니다".into());
+            return Err(tr("노이즈 기록 크기가 다릅니다", "Noise profile size does not match").into());
         }
         check(unsafe { ffi::vn_preview_fix_profiles(self.0, data.map_or(ptr::null(), |d| d.as_ptr())) })
     }
@@ -167,7 +170,7 @@ impl Preview {
     /// 한 번 잰 하늘 움직임(None = 없앰)
     pub fn hold_sky(&mut self, v: Option<&[f64]>) -> Result<()> {
         if v.is_some_and(|v| v.len() != SKY_MOTION_LEN) {
-            return Err("하늘 움직임 값 크기가 다릅니다".into());
+            return Err(tr("하늘 움직임 값 크기가 다릅니다", "Sky motion value size does not match").into());
         }
         check(unsafe { ffi::vn_preview_hold_sky(self.0, v.map_or(ptr::null(), |v| v.as_ptr())) })
     }

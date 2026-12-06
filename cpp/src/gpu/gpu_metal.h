@@ -20,6 +20,7 @@
 #include "even.h"
 #include "extras.h"
 #include "filters.h"
+#include "lang.h"
 #include "noise_profile.h"
 #include "parallel.h"
 #include "pyramid.h"
@@ -77,7 +78,8 @@ class Enc {
   template <class... Ts>
   void runList(const char* kernel, int w, int h, const std::vector<id<MTLBuffer>>& bufs, const Ts&... consts) {
     auto it = ctx().ps.find(kernel);
-    if (it == ctx().ps.end()) throw std::logic_error(std::string("GPU 커널 없음: ") + kernel);
+    if (it == ctx().ps.end())
+      throw std::logic_error(std::string(vn::tr("GPU 커널 없음: ", "GPU kernel missing: ")) + kernel);
     [en_ setComputePipelineState:it->second];
     NSUInteger i = 0;
     for (id<MTLBuffer> b : bufs) [en_ setBuffer:b offset:0 atIndex:i++];
@@ -92,7 +94,8 @@ class Enc {
   void runTiles(const char* kernel, int gx, int gy, int tw, int th, std::initializer_list<id<MTLBuffer>> bufs,
                 const Ts&... consts) {
     auto it = ctx().ps.find(kernel);
-    if (it == ctx().ps.end()) throw std::logic_error(std::string("GPU 커널 없음: ") + kernel);
+    if (it == ctx().ps.end())
+      throw std::logic_error(std::string(vn::tr("GPU 커널 없음: ", "GPU kernel missing: ")) + kernel);
     [en_ setComputePipelineState:it->second];
     NSUInteger i = 0;
     for (id<MTLBuffer> b : bufs) [en_ setBuffer:b offset:0 atIndex:i++];
@@ -126,7 +129,7 @@ class Enc {
     [cb_ waitUntilCompleted];
     if (profOn()) profAdd("gpu.(GPU 실제 계산)", cb_.GPUEndTime - cb_.GPUStartTime);
     if (cb_.status != MTLCommandBufferStatusCompleted)
-      throw std::runtime_error(std::string("GPU 계산 실패: ") +
+      throw std::runtime_error(std::string(vn::tr("GPU 계산 실패: ", "GPU compute failed: ")) +
                                (cb_.error ? cb_.error.localizedDescription.UTF8String : "?"));
   }
 
@@ -134,7 +137,7 @@ class Enc {
   template <class T>
   void setBytes(const T& v, NSUInteger i) {
     if constexpr (std::is_same_v<T, std::vector<float>>) {
-      if (v.empty()) throw std::logic_error("GPU 상수 배열이 비었습니다");
+      if (v.empty()) throw std::logic_error(vn::tr("GPU 상수 배열이 비었습니다", "GPU constant array is empty"));
       size_t bytes = v.size() * 4;
       if (bytes <= 4096)
         [en_ setBytes:v.data() length:bytes atIndex:i]; // setBytes 는 4KB 까지

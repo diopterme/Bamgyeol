@@ -1,13 +1,14 @@
 // 미리보기 위 겹쳐 보기(한 번에 하나): 하늘 지도 · 깜빡임 칸 · 노이즈 재는 곳
 import { useEffect, useRef, useState } from "react";
 import { invoke, noiseSpots, skyOverlay, type Settings } from "./api";
+import { t as tr } from "./i18n";
 
 export type Ov = "none" | "sky" | "cells" | "noise";
 export const OVS: [Ov, string][] = [
-  ["none", "없음"],
-  ["sky", "하늘 지도"],
-  ["cells", "깜빡임 칸"],
-  ["noise", "노이즈 재는 곳"],
+  ["none", tr("없음", "None")],
+  ["sky", tr("하늘 지도", "Sky mask")],
+  ["cells", tr("깜빡임 칸", "Flicker cells")],
+  ["noise", tr("노이즈 재는 곳", "Noise sample areas")],
 ];
 export const SPOT_RGB = [52, 193, 138] as const;
 export const SKY_RGB = [255, 178, 102] as const;
@@ -42,7 +43,7 @@ function useSkyImage(on: boolean, flk: unknown, rev: number, loaded: Cb<(() => v
       })
       .catch(e => {
         setSky(null);
-        report.current(`하늘 지도를 못 받았어요: ${String(e)}`);
+        report.current(tr(`하늘 지도를 못 받았어요: ${String(e)}`, `Couldn't load the sky mask: ${String(e)}`));
       });
   }, [on, flk, rev, loaded, report]);
   return sky;
@@ -57,7 +58,7 @@ function useCells(on: boolean, t: number, flk: unknown, rev: number, report: Cb<
       .then(setCells)
       .catch(e => {
         setCells(null);
-        report.current(`깜빡임 칸을 못 받았어요: ${String(e)}`);
+        report.current(tr(`깜빡임 칸을 못 받았어요: ${String(e)}`, `Couldn't load the flicker cells: ${String(e)}`));
       });
   }, [on, t, flk, rev, report]);
   return cells;
@@ -78,7 +79,7 @@ function useSpots(on: boolean, t: number, flk: unknown, rev: number, settings: S
       .then(setSpots)
       .catch(e => {
         setSpots(null);
-        report.current(`노이즈 재는 곳을 못 받았어요: ${String(e)}`);
+        report.current(tr(`노이즈 재는 곳을 못 받았어요: ${String(e)}`, `Couldn't load the noise sample areas: ${String(e)}`));
       });
   }, [on, t, flk, rev, sKey, report]);
   return spots;

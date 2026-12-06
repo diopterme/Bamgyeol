@@ -7,6 +7,7 @@
 #include "denoise.h"
 #include "even.h"
 #include "gpu/gpu.h"
+#include "lang.h"
 #include "parallel.h"
 #include "prof.h"
 #include "stars.h"
@@ -16,10 +17,11 @@ namespace vn {
 Renderer::Renderer(RenderSetup setup) : su_(std::move(setup)) {
   validate(su_.s);
   if (su_.cells.t && su_.cells.c % su_.s.flicker_cells != 0)
-    throw std::invalid_argument("부분 깜빡임 칸 곱 크기가 flicker_cells 와 안 맞습니다");
+    throw std::invalid_argument(vn::tr("부분 깜빡임 칸 곱 크기가 flicker_cells 와 안 맞습니다",
+                                       "Local flicker cell gain size does not match flicker_cells"));
   requireSupported(su_.s);
   if (su_.s.align == Align::Sky && su_.sky.size() == 0)
-    throw std::invalid_argument("하늘 맞추기에는 하늘 지도가 필요합니다");
+    throw std::invalid_argument(vn::tr("하늘 맞추기에는 하늘 지도가 필요합니다", "Sky alignment needs a sky mask"));
 }
 
 // 16비트 보관: 원본 → 코드값(q). 코드로 정확히 안 돌아오는 화소가 하나라도 있으면 false(q 는 채우다 만 것)
@@ -57,7 +59,8 @@ static Image gainedFrame(const Image& raw, const RenderSetup& su, double lg, con
 void Renderer::add(int k, const Image& raw) {
   VN_PROF("render.add(깜빡임 곱)");
   int i = k - su_.start;
-  if (i < 0 || i >= int(su_.g.size())) throw std::invalid_argument("깜빡임 기록 범위 밖 장입니다");
+  if (i < 0 || i >= int(su_.g.size()))
+    throw std::invalid_argument(vn::tr("깜빡임 기록 범위 밖 장입니다", "Frame is outside the flicker record"));
   Held hd;
   hd.lg = std::log(su_.g[i]);
   if (su_.cells.t)
@@ -171,7 +174,9 @@ Plane Renderer::skyFor(int t, const std::map<int, SkyGround>& sg) {
   if (t == su_.skyKey) {
     drift_ = {0, 0};
   } else {
-    if (t != lastT_ + 1) throw std::invalid_argument("움직이는 하늘 지도는 key 장부터 차례로 처리해야 합니다");
+    if (t != lastT_ + 1)
+      throw std::invalid_argument(vn::tr("움직이는 하늘 지도는 key 장부터 차례로 처리해야 합니다",
+                                         "A moving sky mask must be processed in order from the key frame"));
     auto it = sg.find(t - 1);
     if (it != sg.end() && it->second.hasGround) step_ = {-it->second.ground.first, -it->second.ground.second};
     drift_ = {drift_.first + step_.first, drift_.second + step_.second};
@@ -787,27 +792,33 @@ Renderer::Output Renderer::finish(Job& job) {
 }
 
 void Renderer::requireIdle(const char* what) const {
-  if (pending_.valid()) throw std::logic_error(std::string(what) + ": submit 으로 맡긴 장이 남아 있습니다(flush 먼저)");
+  if (pending_.valid())
+    throw std::logic_error(std::string(what) +
+                           vn::tr(": submit 으로 맡긴 장이 남아 있습니다(flush 먼저)",
+                                  ": frames handed over with submit are still pending (flush first)"));
 }
 
 void Renderer::holdSky(FixedSky f, int fw) {
-  requireIdle("하늘 움직임 고정");
+  requireIdle(vn::tr("하늘 움직임 고정", "fix sky motion"));
   su_.heldSky = f;
   su_.heldW = fw;
 }
 
 void Renderer::fixProfiles(std::vector<NoiseProfile> p) {
-  requireIdle("노이즈 기록 고정");
+  requireIdle(vn::tr("노이즈 기록 고정", "fix noise profile"));
   su_.fixedProfiles = std::move(p);
   profiles_.clear();
 }
 
 void Renderer::retune(const Settings& s, Plane sky) {
-  requireIdle("처리기 다시 쓰기");
-  if (s.flicker_cells != su_.s.flicker_cells) throw std::invalid_argument("칸 수가 다르면 새 처리기를 써야 합니다");
+  requireIdle(vn::tr("처리기 다시 쓰기", "reuse renderer"));
+  if (s.flicker_cells != su_.s.flicker_cells)
+    throw std::invalid_argument(
+        vn::tr("칸 수가 다르면 새 처리기를 써야 합니다", "A different cell count needs a new renderer"));
   validate(s);
   requireSupported(s);
-  if (s.align == Align::Sky && sky.size() == 0) throw std::invalid_argument("하늘 맞추기에는 하늘 지도가 필요합니다");
+  if (s.align == Align::Sky && sky.size() == 0)
+    throw std::invalid_argument(vn::tr("하늘 맞추기에는 하늘 지도가 필요합니다", "Sky alignment needs a sky mask"));
   su_.s = s;
   su_.sky = std::move(sky);
   su_.skyFollow = false;
@@ -853,7 +864,7 @@ void Renderer::dropBefore(int k) {
 }
 
 std::tuple<Image, Plane, Plane> Renderer::mergedOnly(int t, int lo, int hi) {
-  requireIdle("미리보기 겹치기");
+  requireIdle(vn::tr("미리보기 겹치기", "preview stacking"));
   Job job = prepare(t, lo, hi);
   Image merged = mergedOf(job);
   gpu::toHost(merged);
@@ -863,7 +874,7 @@ std::tuple<Image, Plane, Plane> Renderer::mergedOnly(int t, int lo, int hi) {
 
 Image Renderer::process(int t, int lo, int hi) {
   VN_PROF("render.process 전체");
-  requireIdle("한 장 처리");
+  requireIdle(vn::tr("한 장 처리", "single frame"));
   Job job = prepare(t, lo, hi);
   Image final = std::move(finish(job).img);
   dropBefore(t - reach(su_.s) + 1);

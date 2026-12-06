@@ -8,6 +8,7 @@ import { KnobRow, Seg, knobsFor, useInfo } from "../Knobs";
 import { summary, type Knob } from "../knobdefs";
 import { CRF_MARKS, CRF_MAX, PF, VPROF, defOf, eff, fit, outView, type Out, type VFmt } from "../outdef";
 import { dur } from "../util";
+import { t } from "../i18n";
 
 const LOSSLESS = new Set(["tiff", "png"]);
 const HEAD: CSSProperties = { gridColumn: "1 / -1", fontWeight: 700 }; // 영상·사진 둘 다 저장할 때 칸 제목
@@ -16,14 +17,21 @@ function line(j: Job): string {
   const p = j.progress as Record<string, number | string>;
   const chunks = Number(p.chunks ?? 0),
     left = p.chunks_left !== undefined ? Number(p.chunks_left) : chunks;
-  const saved = chunks ? `조각 ${chunks - left}/${chunks} 저장됨` : "";
+  const saved = chunks ? t(`조각 ${chunks - left}/${chunks} 저장됨`, `Chunk ${chunks - left}/${chunks} saved`) : "";
   if (j.state === "run") {
     // 깜빡임 한 번 더 잡기: 두 번 돎(1 디노이즈해서 중간 저장 → 2 깜빡임만 다시) — 지금 몇째인지 앞에
-    const pass = p.passes ? `${p.pass}/${p.passes}단계 ${Number(p.pass) === 1 ? "디노이즈" : "깜빡임 한 번 더"} · ` : "";
+    const step = Number(p.pass) === 1 ? t("디노이즈", "Denoise") : t("깜빡임 한 번 더", "Second flicker pass");
+    const pass = p.passes ? t(`${p.pass}/${p.passes}단계 ${step} · `, `Step ${p.pass}/${p.passes} ${step} · `) : "";
     // 지금 빠르기로 남은 장을 저장하면 드라이브가 찰 것 같을 때(vn-render ev = disk)
     const need = Number(p.disk_need_gb),
       free = Number(p.disk_free_gb);
-    const disk = need > free ? ` · 공간이 모자랄 것 같아요. 남은 공간은 ${free.toFixed(0)}GB 이고, 끝까지 약 ${need.toFixed(0)}GB 가 필요해요` : "";
+    const disk =
+      need > free
+        ? t(
+            ` · 공간이 모자랄 것 같아요. 남은 공간은 ${free.toFixed(0)}GB 이고, 끝까지 약 ${need.toFixed(0)}GB 가 필요해요`,
+            ` · Disk space may run out. ${free.toFixed(0)} GB free, about ${need.toFixed(0)} GB needed to finish`,
+          )
+        : "";
     if (j.message) return pass + j.message + disk;
     const spf = Number(p.sec_per_frame),
       eta = Number(p.eta_sec);
@@ -31,30 +39,35 @@ function line(j: Job): string {
       pass +
         [
           saved,
-          p.done !== undefined ? `${p.done}/${p.total}장` : "",
-          Number.isFinite(spf) ? `장당 ${spf.toFixed(1)}초` : "",
-          Number.isFinite(eta) ? `남은 시간 약 ${dur(eta, 1)}` : "",
+          p.done !== undefined ? t(`${p.done}/${p.total}장`, `${p.done}/${p.total} frames`) : "",
+          Number.isFinite(spf) ? t(`장당 ${spf.toFixed(1)}초`, `${spf.toFixed(1)} s per frame`) : "",
+          Number.isFinite(eta) ? t(`남은 시간 약 ${dur(eta, 1)}`, `About ${dur(eta, 1)} left`) : "",
         ]
           .filter(Boolean)
           .join(" · ") +
-        disk || "시작하는 중…"
+        disk || t("시작하는 중…", "Starting…")
     );
   }
   if (j.state === "paused")
-    return saved ? `멈췄어요. 조각 ${chunks - left}/${chunks}까지 저장했고, 이어하면 거기서부터 해요` : "멈췄어요. 이어하면 처음부터 해요";
-  if (j.state === "failed") return "실패했어요. " + j.message;
+    return saved
+      ? t(
+          `멈췄어요. 조각 ${chunks - left}/${chunks}까지 저장했고, 이어하면 거기서부터 해요`,
+          `Paused. Chunks up to ${chunks - left}/${chunks} are saved; resume continues from there`,
+        )
+      : t("멈췄어요. 이어하면 처음부터 해요", "Paused. Resume starts from the beginning");
+  if (j.state === "failed") return t("실패했어요. ", "Failed. ") + j.message;
   if (j.state === "done") {
     const extra = [
-      p.video ? `영상 ${String(p.video).split(/[\\/]/).pop()}` : "",
+      p.video ? `${t("영상", "Video")} ${String(p.video).split(/[\\/]/).pop()}` : "",
       p.trails_still
-        ? `별 궤적 ${String(p.trails ?? p.trails_still)
+        ? `${t("별 궤적", "Star trails")} ${String(p.trails ?? p.trails_still)
             .split(/[\\/]/)
             .pop()}`
         : "",
     ].filter(Boolean);
-    return "저장을 마쳤어요" + (j.output ? ` (${j.output})` : "") + (extra.length ? " · " + extra.join(" · ") : "");
+    return t("저장을 마쳤어요", "Saved") + (j.output ? ` (${j.output})` : "") + (extra.length ? " · " + extra.join(" · ") : "");
   }
-  return "차례 기다리는 중";
+  return t("차례 기다리는 중", "Waiting its turn");
 }
 
 function Thumb({ j }: { j: Job }) {
@@ -86,13 +99,34 @@ function Thumb({ j }: { j: Job }) {
 export const OUT_INFO = (
   <>
     <div>
-      원본을 못 담는 형식이면 담을 수 있는 형식으로 바꾸고, 저장 탭에 노란 줄로 알려요. 8K 가 넘는 원본은 HEVC·H.264 에, HDR 원본은 H.264·JPG 에 못 담아요.
+      {t(
+        "원본을 못 담는 형식이면 담을 수 있는 형식으로 바꾸고, 저장 탭에 노란 줄로 알려요. 8K 가 넘는 원본은 HEVC·H.264 에, HDR 원본은 H.264·JPG 에 못 담아요.",
+        "If a format can't hold the source, it switches to one that can and shows a yellow line on the Save tab. Sources over 8K don't fit HEVC or H.264, and HDR sources don't fit H.264 or JPG.",
+      )}
     </div>
-    <div>영상 색·밝기를 자동으로 두면 원본 그대로예요. H.264 는 늘 일반 밝기·일반 색이에요. HDR 로 저장하면 10비트예요.</div>
-    <div>낱장 사진은 폴더 안에 &lt;영상 이름&gt;_000001 … 처럼 생겨요. 영상에는 촬영 정보가 없어서 사진에도 안 붙어요.</div>
-    <div>사진 묶음을 영상만 저장하면 사진을 안 써서 그만큼 빠르고 자리도 적게 써요.</div>
     <div>
-      사진 밝기를 HDR 에서 일반으로 바꾸면 밝은 곳을 눌러 담아요. 일반에서 HDR 로 바꾸면 흰색이 203nit 가 되고 더 밝아지지는 않아요. JPG 는 늘 일반 밝기예요.
+      {t(
+        "영상 색·밝기를 자동으로 두면 원본 그대로예요. H.264 는 늘 일반 밝기·일반 색이에요. HDR 로 저장하면 10비트예요.",
+        "With video color and brightness on Auto, they stay as in the source. H.264 is always SDR and standard color. Saving as HDR uses 10-bit.",
+      )}
+    </div>
+    <div>
+      {t(
+        "낱장 사진은 폴더 안에 <영상 이름>_000001 … 처럼 생겨요. 영상에는 촬영 정보가 없어서 사진에도 안 붙어요.",
+        "Single frames are saved in a folder as <video name>_000001 and so on. Videos have no capture info, so the photos have none either.",
+      )}
+    </div>
+    <div>
+      {t(
+        "사진 묶음을 영상만 저장하면 사진을 안 써서 그만큼 빠르고 자리도 적게 써요.",
+        "Saving only the video from a photo sequence skips writing photos, so it is faster and uses less space.",
+      )}
+    </div>
+    <div>
+      {t(
+        "사진 밝기를 HDR 에서 일반으로 바꾸면 밝은 곳을 눌러 담아요. 일반에서 HDR 로 바꾸면 흰색이 203nit 가 되고 더 밝아지지는 않아요. JPG 는 늘 일반 밝기예요.",
+        "Converting photos from HDR to SDR compresses the bright areas. Converting from SDR to HDR puts white at 203 nits and nothing gets brighter. JPG is always SDR.",
+      )}
     </div>
   </>
 );
@@ -100,8 +134,8 @@ export const OUT_INFO = (
 type PickProps = { o: Out; set: (p: Partial<Out>) => void; photo: boolean; info?: Info | null; detail: boolean };
 type View = ReturnType<typeof outView>;
 const TONES: [string, string | null][] = [
-  ["자동", null],
-  ["일반 (SDR)", "sdr"],
+  [t("자동", "Auto"), null],
+  [t("일반 (SDR)", "SDR"), "sdr"],
   ["HDR HLG", "hlg"],
   ["HDR PQ", "pq"],
 ];
@@ -110,15 +144,22 @@ const TONES: [string, string | null][] = [
 function CrfPick({ crf, set }: { crf: number; set: (p: Partial<Out>) => void }) {
   return (
     <>
-      <span className="l">화질</span>
+      <span className="l">{t("화질", "Quality")}</span>
       <div className="crf">
-        <input type="range" min={0} max={CRF_MAX} value={CRF_MAX - crf} aria-label="화질" onChange={ev => set({ vcrf: CRF_MAX - +ev.target.value })} />
+        <input
+          type="range"
+          min={0}
+          max={CRF_MAX}
+          value={CRF_MAX - crf}
+          aria-label={t("화질", "Quality")}
+          onChange={ev => set({ vcrf: CRF_MAX - +ev.target.value })}
+        />
         <input
           type="number"
           min={0}
           max={CRF_MAX}
           value={crf}
-          aria-label="화질 숫자"
+          aria-label={t("화질 숫자", "Quality value")}
           onChange={ev => {
             const v = Math.round(+ev.target.value);
             if (ev.target.value !== "" && v >= 0 && v <= CRF_MAX) set({ vcrf: v });
@@ -143,10 +184,10 @@ function VideoPick({ o, set, photo, detail, v }: PickProps & { v: View }) {
     <div className="chg-panel">
       {photo && (
         <span className="l" style={HEAD}>
-          {o.out === "both" ? "같이 저장할 영상" : "영상"}
+          {o.out === "both" ? t("같이 저장할 영상", "Video saved alongside") : t("영상", "Video")}
         </span>
       )}
-      <span className="l">형식</span>
+      <span className="l">{t("형식", "Format")}</span>
       <Seg
         items={
           [
@@ -158,24 +199,24 @@ function VideoPick({ o, set, photo, detail, v }: PickProps & { v: View }) {
         value={o.vfmt}
         onChange={x => set({ vfmt: x })}
       />
-      <span className="l">프로파일</span>
+      <span className="l">{t("프로파일", "Profile")}</span>
       <Seg items={VPROF[o.vfmt]} value={v.prof} onChange={x => set({ vprof: x })} disabled={h264} />
       {v.crf !== null && <CrfPick crf={v.crf} set={set} />}
       {detail && (
         <>
-          <span className="l">색</span>
+          <span className="l">{t("색", "Color")}</span>
           <Seg
             items={[
-              ["자동", null],
-              ["일반 (BT.709)", "bt709"],
-              ["넓은 (P3)", "p3"],
-              ["아주 넓은 (2020)", "bt2020"],
+              [t("자동", "Auto"), null],
+              [t("일반 (BT.709)", "Standard (BT.709)"), "bt709"],
+              [t("넓은 (P3)", "Wide (P3)"), "p3"],
+              [t("아주 넓은 (2020)", "Very wide (2020)"), "bt2020"],
             ]}
             value={h264 ? "bt709" : (o.vcol ?? null)}
             onChange={x => set({ vcol: x })}
             disabled={h264}
           />
-          <span className="l">밝기</span>
+          <span className="l">{t("밝기", "Tone")}</span>
           <Seg items={TONES} value={h264 ? "sdr" : (o.vtone ?? null)} onChange={x => set({ vtone: x })} disabled={h264} />
         </>
       )}
@@ -190,29 +231,33 @@ function PhotoPick({ o, set, photo, detail, v }: PickProps & { v: View }) {
     <div className="chg-panel">
       {photo && withVideo && (
         <span className="l" style={HEAD}>
-          사진
+          {t("사진", "Photos")}
         </span>
       )}
-      <span className="l">형식</span>
-      <Seg items={photo ? [["원본과 같게", null] as [string, string | null], ...PF] : PF} value={o.pfmt} onChange={x => set({ pfmt: x })} />
+      <span className="l">{t("형식", "Format")}</span>
+      <Seg
+        items={photo ? [[t("원본과 같게", "Same as source"), null] as [string, string | null], ...PF] : PF}
+        value={o.pfmt}
+        onChange={x => set({ pfmt: x })}
+      />
       {detail && (
         <>
-          <span className="l">색</span>
+          <span className="l">{t("색", "Color")}</span>
           <Seg
             items={[
-              ["자동", null],
-              ["일반 (sRGB)", "bt709"],
-              ["넓은 (P3)", "p3"],
-              ["아주 넓은 (2020)", "bt2020"],
+              [t("자동", "Auto"), null],
+              [t("일반 (sRGB)", "Standard (sRGB)"), "bt709"],
+              [t("넓은 (P3)", "Wide (P3)"), "p3"],
+              [t("아주 넓은 (2020)", "Very wide (2020)"), "bt2020"],
             ]}
             value={o.pcol}
             onChange={x => set({ pcol: x })}
           />
-          <span className="l">밝기</span>
+          <span className="l">{t("밝기", "Tone")}</span>
           <Seg items={TONES} value={e?.target === "jpg" ? "sdr" : o.ptone} onChange={x => set({ ptone: x })} disabled={e?.target === "jpg"} />
-          <span className="l">비트</span>
+          <span className="l">{t("비트", "Bit depth")}</span>
           <Seg
-            items={[["자동", null] as [string, number | null], ...fbits.map(b => [b + "비트", b] as [string, number | null])]}
+            items={[[t("자동", "Auto"), null] as [string, number | null], ...fbits.map(b => [t(b + "비트", b + "-bit"), b] as [string, number | null])]}
             value={o.pbits && fbits.includes(o.pbits) ? o.pbits : null}
             onChange={x => set({ pbits: x })}
             disabled={fbits.length < 2}
@@ -229,18 +274,18 @@ export function OutPick(p: PickProps) {
   const v = outView(o, photo, info);
   const OUTS: [string, Out["out"]][] = photo
     ? [
-        ["사진", "photos"],
-        ["사진 + 영상", "both"],
-        ["영상만", "video"],
+        [t("사진", "Photos"), "photos"],
+        [t("사진 + 영상", "Photos + video"), "both"],
+        [t("영상만", "Video only"), "video"],
       ]
     : [
-        ["영상", "video"],
-        ["낱장 사진", "frames"],
+        [t("영상", "Video"), "video"],
+        [t("낱장 사진", "Single frames"), "frames"],
       ];
   return (
     <>
       <div className="chg-panel">
-        <span className="l">저장할 것</span>
+        <span className="l">{t("저장할 것", "Output")}</span>
         <Seg items={OUTS} value={o.out} onChange={x => set({ out: x })} />
       </div>
       {v.withVideo && <VideoPick {...p} v={v} />}
@@ -258,22 +303,22 @@ function JobButtons({ c, j }: { c: Ctx; j: Job }) {
     <div className="bt">
       {j.state === "run" && (
         <button className="btn sm" onClick={() => act("stop")}>
-          멈춤
+          {t("멈춤", "Pause")}
         </button>
       )}
       {(j.state === "paused" || j.state === "failed") && (
         <button className="btn sm pri" onClick={() => act("resume")}>
-          이어하기
+          {t("이어하기", "Resume")}
         </button>
       )}
       {j.state === "wait" && (
         <button className="btn sm" onClick={() => act("stop")}>
-          잠깐 빼 두기
+          {t("잠깐 빼 두기", "Set aside")}
         </button>
       )}
       {j.state !== "run" && (
         <button className="btn sm" onClick={() => act("remove")}>
-          빼기
+          {t("빼기", "Remove")}
         </button>
       )}
       {!REMOTE && (
@@ -281,7 +326,7 @@ function JobButtons({ c, j }: { c: Ctx; j: Job }) {
           className="btn sm"
           onClick={() => reveal(j.output && j.state === "done" ? j.output : j.dest ? dirOf(j.dest) : j.out).catch(e => c.toast(String(e)))}
         >
-          {j.state === "done" ? "결과 보기" : "폴더"}
+          {j.state === "done" ? t("결과 보기", "Show result") : t("폴더", "Folder")}
         </button>
       )}
     </div>
@@ -318,7 +363,7 @@ function JobRow({ c, j, i, d }: { c: Ctx; j: Job; i: number; d: DragState }) {
         <div className="nm" title={j.src}>
           {j.kind ? (
             <span className="chip ac" style={{ marginRight: 6 }}>
-              {j.kind === "test" ? "구간 시험" : "속도 재기"}
+              {j.kind === "test" ? t("구간 시험", "Range test") : t("속도 재기", "Speed test")}
             </span>
           ) : null}
           {j.name}
@@ -343,10 +388,16 @@ function JobQueue({ c }: { c: Ctx }) {
   return (
     <div className="col">
       <div className="row">
-        <h4 style={{ margin: 0, fontSize: "var(--fs3)" }}>작업 줄</h4>
-        <span className="sub">맨 위부터 하나씩 차례로 돌아요. 줄을 끌어 순서를 바꿀 수 있어요.</span>
+        <h4 style={{ margin: 0, fontSize: "var(--fs3)" }}>{t("작업 줄", "Queue")}</h4>
+        <span className="sub">
+          {t("맨 위부터 하나씩 차례로 돌아요. 줄을 끌어 순서를 바꿀 수 있어요.", "Jobs run one at a time from the top. Drag a row to change the order.")}
+        </span>
       </div>
-      {shown.length === 0 && <div className="sub qempty">아직 없어요. 섞기 탭이나 왼쪽의 "작업 줄에 넣기"를 누르세요.</div>}
+      {shown.length === 0 && (
+        <div className="sub qempty">
+          {t('아직 없어요. 섞기 탭이나 왼쪽의 "작업 줄에 넣기"를 누르세요.', 'Nothing yet. Click "Add to queue" on the Blend tab or on the left.')}
+        </div>
+      )}
       {shown.map(j => (
         <JobRow key={j.id} c={c} j={j} i={c.jobs.indexOf(j)} d={d} />
       ))}
@@ -409,21 +460,31 @@ function FormatCard({ c, o, setO, base, k }: FormatIn) {
   const { info, A, D } = c;
   const { e, photo, photoOut, withVideo, target, hdr8, over8k } = k;
   const [more, setMore] = useState(false);
-  const [ib, ibox] = useInfo(OUT_INFO, undefined, "저장 형식");
+  const [ib, ibox] = useInfo(OUT_INFO, undefined, t("저장 형식", "Output format"));
   const picked = !!base && JSON.stringify(o) !== JSON.stringify(base.o);
   return (
     <div className="card">
       <h4>
-        저장 형식 <span className="sub small">{info ? (photo ? "사진 묶음" : "영상") : ""}</span> {ib}
+        {t("저장 형식", "Output format")} <span className="sub small">{info ? (photo ? t("사진 묶음", "Photo sequence") : t("영상", "Video")) : ""}</span> {ib}
         {/* 설명 줄 없이 기본값 단추만 제목 줄 오른쪽 */}
         {info && (
-          <button className="btn sm" style={{ marginLeft: "auto" }} disabled={!picked} title="환경설정에서 정한 기본값으로" onClick={() => setO(base!.o)}>
-            ↺ 기본값으로
+          <button
+            className="btn sm"
+            style={{ marginLeft: "auto" }}
+            disabled={!picked}
+            title={t("환경설정에서 정한 기본값으로", "Back to the default set in Settings")}
+            onClick={() => setO(base!.o)}
+          >
+            {t("↺ 기본값으로", "↺ Default")}
           </button>
         )}
       </h4>
       {ibox}
-      {!info && <div className="sub">원본을 열면 환경설정의 저장 기본값으로 시작해요.</div>}
+      {!info && (
+        <div className="sub">
+          {t("원본을 열면 환경설정의 저장 기본값으로 시작해요.", "When you open a source, it starts from the Save defaults in Settings.")}
+        </div>
+      )}
       {info && (
         <>
           {!picked &&
@@ -434,18 +495,36 @@ function FormatCard({ c, o, setO, base, k }: FormatIn) {
             ))}
           <OutPick o={o} set={p => setO({ ...o, ...p })} photo={photo} info={info} detail />
           {withVideo && o.vfmt === "h264" && e!.hdr && (
-            <div className="warnline">H.264 는 HDR 을 못 담아 일반 밝기로 바꿔 저장해요. HDR 을 지키려면 HEVC·ProRes 를 고르세요.</div>
+            <div className="warnline">
+              {t(
+                "H.264 는 HDR 을 못 담아 일반 밝기로 바꿔 저장해요. HDR 을 지키려면 HEVC·ProRes 를 고르세요.",
+                "H.264 can't hold HDR, so it saves as SDR. To keep HDR, choose HEVC or ProRes.",
+              )}
+            </div>
           )}
-          {over8k && <div className="errline">이 형식은 8K(8192×4320)까지만 돼요. ProRes 나 사진 저장을 쓰세요.</div>}
-          {hdr8 && <div className="errline">HDR 은 10비트 이상이 필요해요. 8비트로 저장하려면 밝기를 "일반 (SDR)" 로 고르세요.</div>}
-          {photoOut && target === "jpg" && e!.hdr && <div className="warnline">JPG 는 HDR 을 못 담아 일반 밝기로 바꿔 저장해요.</div>}
+          {over8k && (
+            <div className="errline">
+              {t("이 형식은 8K(8192×4320)까지만 돼요. ProRes 나 사진 저장을 쓰세요.", "This format only goes up to 8K (8192×4320). Use ProRes or save photos.")}
+            </div>
+          )}
+          {hdr8 && (
+            <div className="errline">
+              {t(
+                'HDR 은 10비트 이상이 필요해요. 8비트로 저장하려면 밝기를 "일반 (SDR)" 로 고르세요.',
+                'HDR needs 10-bit or more. To save 8-bit, set Brightness to "SDR".',
+              )}
+            </div>
+          )}
+          {photoOut && target === "jpg" && e!.hdr && (
+            <div className="warnline">{t("JPG 는 HDR 을 못 담아 일반 밝기로 바꿔 저장해요.", "JPG can't hold HDR, so it saves as SDR.")}</div>
+          )}
           {photoOut && !LOSSLESS.has(target) && (
             <div style={{ marginTop: 10 }}>
               <div className="kg" style={{ marginTop: 0 }}>
-                {target.toUpperCase()} 저장 손잡이
+                {t(`${target.toUpperCase()} 저장 손잡이`, `${target.toUpperCase()} save settings`)}
               </div>
               <button className="mb" onClick={() => setMore(!more)}>
-                {more ? "▾" : "▸"} 화질 세부 {knobsFor(target as Knob["g"]).length}개
+                {more ? "▾" : "▸"} {t(`화질 세부 ${knobsFor(target as Knob["g"]).length}개`, `Quality details (${knobsFor(target as Knob["g"]).length})`)}
               </button>
               {more && knobsFor(target as Knob["g"]).map(x => <KnobRow key={x.k} x={x} S={A} D={D} set={c.setA} lumaAuto={c.lumaAuto} />)}
             </div>
@@ -470,7 +549,7 @@ function DestFolder({ c, auto0, parent }: { c: Ctx; auto0: string; parent?: stri
             c.setPrefs({ outDir: rest });
           }}
         >
-          ↺ 기본 자리
+          {t("↺ 기본 자리", "↺ Default folder")}
         </button>
       )}
       <button
@@ -481,7 +560,7 @@ function DestFolder({ c, auto0, parent }: { c: Ctx; auto0: string; parent?: stri
           if (d && info) c.setPrefs({ outDir: { ...c.prefs.outDir, [info.path]: d } });
         }}
       >
-        바꾸기
+        {t("바꾸기", "Change")}
       </button>
     </div>
   );
@@ -493,18 +572,18 @@ function DestCard({ c, d }: { c: Ctx; d: Dest }) {
   const { fname, setFname, parent, auto0, ext, stem0, nameBad } = d;
   return (
     <div className="card">
-      <h4>저장할 곳</h4>
+      <h4>{t("저장할 곳", "Destination")}</h4>
       <div className="chg-panel dest">
-        <span className="l">폴더</span>
+        <span className="l">{t("폴더", "Folder")}</span>
         <DestFolder c={c} auto0={auto0} parent={parent} />
-        <span className="l">이름</span>
+        <span className="l">{t("이름", "Name")}</span>
         <div className="autol">
           <input
             className="fname"
             value={fname ?? stem0}
             disabled={!info}
             spellCheck={false}
-            aria-label="결과 이름"
+            aria-label={t("결과 이름", "Result name")}
             onChange={ev => setFname(ev.target.value === stem0 ? null : ev.target.value)}
           />
           {ext && (
@@ -514,12 +593,16 @@ function DestCard({ c, d }: { c: Ctx; d: Dest }) {
           )}
           {fname !== null && (
             <button className="btn sm" onClick={() => setFname(null)}>
-              ↺ 기본 이름
+              {t("↺ 기본 이름", "↺ Default name")}
             </button>
           )}
         </div>
       </div>
-      {nameBad && <div className="errline">이름이 비었거나 쓸 수 없는 글자(\ / : * ? " &lt; &gt; |)가 있어요.</div>}
+      {nameBad && (
+        <div className="errline">
+          {t('이름이 비었거나 쓸 수 없는 글자(\\ / : * ? " < > |)가 있어요.', "The name is empty or has characters that aren't allowed (\\ / : * ? \" < > |).")}
+        </div>
+      )}
     </div>
   );
 }
@@ -541,9 +624,14 @@ export const SaveTab = memo(function SaveTab({ c }: { c: Ctx }) {
           onClick={() => c.addJob(A, { summary: summary(A, D), dest: d.dest }, o)}
         >
           <Icon name="send" />
-          작업 줄에 넣기
+          {t("작업 줄에 넣기", "Add to queue")}
         </button>
-        {c.sys && !c.sys.renderer_ok && <div className="errline">완성본 만드는 프로그램(vn-render)을 못 찾았어요: {c.sys.renderer}</div>}
+        {c.sys && !c.sys.renderer_ok && (
+          <div className="errline">
+            {t("완성본 만드는 프로그램(vn-render)을 못 찾았어요: ", "Can't find the render program (vn-render): ")}
+            {c.sys.renderer}
+          </div>
+        )}
       </div>
 
       <JobQueue c={c} />

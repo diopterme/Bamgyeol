@@ -28,7 +28,7 @@ pub fn picture(src: &Source, k: usize, width: usize) -> Result<(usize, usize, Ve
                 im = Some(Image::from_codes(&codes, h, w, &cs)?);
                 Ok(())
             })?;
-            im.ok_or(format!("{}번 장을 못 읽었습니다", k + 1))?
+            im.ok_or(vn::t!("{}번 장을 못 읽었습니다", "Couldn't read frame {}", k + 1))?
         }
         Source::Photos(ps) => ps.image_w(k, width as i32)?,
     };
@@ -44,7 +44,7 @@ pub fn strip(src: &Source, stop: &dyn Fn() -> bool) -> Result<(usize, usize, Vec
     let (mut th, mut tw, mut got, mut rgb) = (0, 0, Vec::new(), Vec::new());
     for k in (0..n).map(|i| (2 * i + 1) * total / (2 * n)) {
         if stop() {
-            return Err("그만둠".into());
+            return Err(vn::lang::tr("그만둠", "Cancelled").into());
         }
         let (h, w, px) = match picture(src, k, THUMB_W) {
             Ok(p) => p,
@@ -114,7 +114,7 @@ type Progress<'a> = &'a (dyn Fn(usize, usize) + Sync);
 pub fn scan(src: &Source, stop: Stop, progress: Progress) -> Result<Scan> {
     let info = src.info();
     if info.frames == 0 {
-        return Err("원본에서 장 수를 알 수 없습니다".into());
+        return Err(vn::lang::tr("원본에서 장 수를 알 수 없습니다", "Can't tell the number of frames in the source").into());
     }
     let every = info.frames.div_ceil(MAX_THUMBS);
     match src {
@@ -132,7 +132,7 @@ fn scan_video(path: &str, info: &MediaInfo, every: usize, stop: Stop, progress: 
     let mut s = Scan::new(total, (sh, sw), down);
     media::read_codes(path, info, 0, total, Some(SMALL), |k, codes| {
         if stop() {
-            return Err("그만둠".into());
+            return Err(vn::lang::tr("그만둠", "Cancelled").into());
         }
         let im = Image::from_codes(&codes, sh, sw, &cs)?;
         let mut l = vec![0f32; sw * sh];
@@ -156,7 +156,11 @@ fn scan_photos(ps: &PhotoSource, info: &MediaInfo, every: usize, stop: Stop, pro
     let got = in_parallel(total, stop, progress, |k| {
         let im = ps.image(k, true)?;
         if im.dims() != (h, w) {
-            return Err("사진 크기가 다릅니다: 한 묶음은 같은 크기여야 합니다".to_string());
+            return Err(vn::lang::tr(
+                "사진 크기가 다릅니다: 한 묶음은 같은 크기여야 합니다",
+                "Photo sizes differ: all photos in a set must be the same size",
+            )
+            .to_string());
         }
         let mut l = vec![0f32; h * w];
         im.luma_small(&info.transfer, &info.matrix, &mut l)?;
@@ -164,11 +168,11 @@ fn scan_photos(ps: &PhotoSource, info: &MediaInfo, every: usize, stop: Stop, pro
         Ok((l, thumb))
     })?;
     if stop() {
-        return Err("그만둠".into());
+        return Err(vn::lang::tr("그만둠", "Cancelled").into());
     }
     let mut s = Scan::new(total, (h, w), down);
     for (k, one) in got.into_iter().enumerate() {
-        let (l, thumb) = one.ok_or("사진 훑기가 덜 끝났습니다")?;
+        let (l, thumb) = one.ok_or(vn::lang::tr("사진 훑기가 덜 끝났습니다", "Photo scan isn't finished"))?;
         s.push(k, &l, thumb);
     }
     s.t = total;

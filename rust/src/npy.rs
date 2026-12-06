@@ -55,17 +55,17 @@ pub fn write<T: Elem>(path: &str, shape: &[usize], data: &[T]) -> Result<()> {
     for &v in data {
         v.put(&mut out);
     }
-    fs::write(path, out).map_err(|e| format!("{path} 저장 실패: {e}"))
+    fs::write(path, out).map_err(|e| crate::t!("{path} 저장 실패: {e}", "Could not save {path}: {e}"))
 }
 
 /// (모양, 값)
 pub fn read<T: Elem>(path: &str) -> Result<(Vec<usize>, Vec<T>)> {
-    let b = fs::read(path).map_err(|e| format!("{path} 를 못 읽음: {e}"))?;
+    let b = fs::read(path).map_err(|e| crate::t!("{path} 를 못 읽음: {e}", "Could not read {path}: {e}"))?;
     let (shape, at) = header::<T>(path, &b)?;
     let body = &b[at..];
     let n: usize = shape.iter().product();
     if body.len() != n * T::SIZE {
-        return Err(format!("{path}: npy 형식이 아닙니다"));
+        return Err(crate::t!("{path}: npy 형식이 아닙니다", "{path}: not an npy file"));
     }
     Ok((shape, body.chunks_exact(T::SIZE).map(T::get).collect()))
 }
@@ -73,41 +73,48 @@ pub fn read<T: Elem>(path: &str) -> Result<(Vec<usize>, Vec<T>)> {
 /// 첫 축의 [start, start+count) 만 읽음(큰 밝기 파일에서 구간만) → (전체 모양, 그 구간 값). 구간이 넘치면 오류
 pub fn read_rows<T: Elem>(path: &str, start: usize, count: usize) -> Result<(Vec<usize>, Vec<T>)> {
     use std::io::{Read, Seek, SeekFrom};
-    let mut f = fs::File::open(path).map_err(|e| format!("{path} 를 못 읽음: {e}"))?;
+    let mut f = fs::File::open(path).map_err(|e| crate::t!("{path} 를 못 읽음: {e}", "Could not read {path}: {e}"))?;
     let mut head = vec![0u8; 10];
-    f.read_exact(&mut head).map_err(|e| format!("{path} 를 못 읽음: {e}"))?;
+    f.read_exact(&mut head).map_err(|e| crate::t!("{path} 를 못 읽음: {e}", "Could not read {path}: {e}"))?;
     let hl = u16::from_le_bytes([head[8], head[9]]) as usize;
     head.resize(10 + hl, 0);
-    f.read_exact(&mut head[10..]).map_err(|e| format!("{path} 를 못 읽음: {e}"))?;
+    f.read_exact(&mut head[10..]).map_err(|e| crate::t!("{path} 를 못 읽음: {e}", "Could not read {path}: {e}"))?;
     let (shape, at) = header::<T>(path, &head)?;
     let row: usize = shape.iter().skip(1).product();
     let len = f.metadata().map_err(|e| format!("{path}: {e}"))?.len() as usize;
     if shape.is_empty() || len != at + shape.iter().product::<usize>() * T::SIZE {
-        return Err(format!("{path}: npy 형식이 아닙니다"));
+        return Err(crate::t!("{path}: npy 형식이 아닙니다", "{path}: not an npy file"));
     }
     if start + count > shape[0] {
-        return Err(format!("{path}: 첫 축 {} 보다 긴 구간({start}+{count})", shape[0]));
+        return Err(crate::t!(
+            "{path}: 첫 축 {} 보다 긴 구간({start}+{count})",
+            "{path}: range ({start}+{count}) is longer than the first axis {}",
+            shape[0]
+        ));
     }
     f.seek(SeekFrom::Start((at + start * row * T::SIZE) as u64)).map_err(|e| format!("{path}: {e}"))?;
     let mut body = vec![0u8; count * row * T::SIZE];
-    f.read_exact(&mut body).map_err(|e| format!("{path} 를 못 읽음: {e}"))?;
+    f.read_exact(&mut body).map_err(|e| crate::t!("{path} 를 못 읽음: {e}", "Could not read {path}: {e}"))?;
     Ok((shape, body.chunks_exact(T::SIZE).map(T::get).collect()))
 }
 
 /// 머리 읽기 → (모양, 값이 시작하는 자리)
 fn header<T: Elem>(path: &str, b: &[u8]) -> Result<(Vec<usize>, usize)> {
-    let bad = || format!("{path}: npy 형식이 아닙니다");
+    let bad = || crate::t!("{path}: npy 형식이 아닙니다", "{path}: not an npy file");
     if b.len() < 10 || &b[..6] != b"\x93NUMPY" {
         return Err(bad());
     }
     let hl = u16::from_le_bytes([b[8], b[9]]) as usize;
     let header = std::str::from_utf8(b.get(10..10 + hl).ok_or_else(bad)?).map_err(|_| bad())?;
     if !header.contains(T::DESCR) {
-        return Err(format!("{path}: 값 형식이 {} 가 아닙니다", T::DESCR));
+        return Err(crate::t!("{path}: 값 형식이 {} 가 아닙니다", "{path}: value type is not {}", T::DESCR));
     }
     // 열 우선(Fortran) 파일을 줄 우선으로 읽으면 지도가 엇갈림 → 막음
     if header.contains("'fortran_order': True") {
-        return Err(format!("{path}: 열 우선(fortran_order) 파일은 못 읽습니다"));
+        return Err(crate::t!(
+            "{path}: 열 우선(fortran_order) 파일은 못 읽습니다",
+            "{path}: column-major (fortran_order) files are not supported"
+        ));
     }
     let inner = header.split("'shape': (").nth(1).and_then(|s| s.split(')').next()).ok_or_else(bad)?;
     let shape: Vec<usize> =

@@ -92,9 +92,9 @@ impl Jobs {
 
     /// 끝난 완성본: 결과만 dest 로 옮기고(영상 = 파일 하나, 사진 = 폴더에 사진만 + 같이 만든 영상·궤적) 작업 폴더는 지움
     pub(super) fn finalize(&self, id: u64) -> Result<(), String> {
-        let j = lock(&self.q).jobs.iter().find(|j| j.id == id).cloned().ok_or("작업이 없습니다")?;
-        let dest = PathBuf::from(j.dest.as_deref().ok_or("결과 자리가 없습니다")?);
-        let made = PathBuf::from(j.output.as_deref().ok_or("완성본 경로가 없습니다")?);
+        let j = lock(&self.q).jobs.iter().find(|j| j.id == id).cloned().ok_or(vn::lang::tr("작업이 없습니다", "No such job"))?;
+        let dest = PathBuf::from(j.dest.as_deref().ok_or(vn::lang::tr("결과 자리가 없습니다", "No result destination"))?);
+        let made = PathBuf::from(j.output.as_deref().ok_or(vn::lang::tr("완성본 경로가 없습니다", "No final output path"))?);
         let dest = self.claim_dest(&j, &dest);
         let moved = self.move_results(&j, &made, &dest)?;
         self.drop_work(Path::new(&j.out));
@@ -138,16 +138,19 @@ impl Jobs {
             let dir = if video { dest.parent().map(Path::to_path_buf).unwrap_or_default() } else { dest.to_path_buf() };
             unique_path(&dir.join(format!("{stem}{name}{ext}")))
         };
-        io(move_path(made, dest), if video { "완성본" } else { "결과 사진" })?;
+        io(
+            move_path(made, dest),
+            if video { vn::lang::tr("완성본", "Final output") } else { vn::lang::tr("결과 사진", "Result photos") },
+        )?;
         if let Some(v) = s("video").filter(|v| !video && v.is_file()) {
             let to = side("", &v);
-            io(move_path(&v, &to), "같이 만든 영상")?;
+            io(move_path(&v, &to), vn::lang::tr("같이 만든 영상", "Companion video"))?;
             moved.insert("video".into(), to.display().to_string().into());
         }
         for (k, name) in [("trails", "_trails"), ("trails_still", "_trails")] {
             if let Some(f) = s(k).filter(|f| f.is_file()) {
                 let to = side(name, &f);
-                io(move_path(&f, &to), "별 궤적")?;
+                io(move_path(&f, &to), vn::lang::tr("별 궤적", "Star trails"))?;
                 moved.insert(k.into(), to.display().to_string().into());
             }
         }

@@ -25,9 +25,9 @@ fn ext_of(p: &Path) -> String {
 }
 
 fn run(cmd: &mut Command, what: &str) -> Result<Vec<u8>> {
-    let out = cmd.output().map_err(|e| format!("{what} 를 실행할 수 없습니다: {e}"))?;
+    let out = cmd.output().map_err(|e| crate::t!("{what} 를 실행할 수 없습니다: {e}", "Could not run {what}: {e}"))?;
     if !out.status.success() {
-        return Err(format!("{what} 실패: {}", crate::tool_error_tail(&out.stderr, TOOL_ERROR_CHARS)));
+        return Err(crate::t!("{what} 실패: {}", "{what} failed: {}", crate::tool_error_tail(&out.stderr, TOOL_ERROR_CHARS)));
     }
     Ok(out.stdout)
 }

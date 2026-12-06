@@ -7,6 +7,7 @@
 #include <string>
 
 #include "filters.h"
+#include "lang.h"
 #include "parallel.h"
 #include "stats.h"
 
@@ -119,8 +120,10 @@ std::vector<double> level(const PlaneD& y, int gy, int gx, std::vector<double>* 
       std::vector<double> cell;
       for (int r = y0; r < y1; ++r) cell.insert(cell.end(), y.row(r) + x0, y.row(r) + x1);
       if (cell.empty()) // 장이 칸 수보다 작으면 빈 칸 → 0 으로 나눠 NaN 이 됐음
-        throw std::invalid_argument("깜빡임 칸 재기: " + std::to_string(y.h) + "×" + std::to_string(y.w) + " 장이 칸 " +
-                                    std::to_string(gy) + "×" + std::to_string(gx) + " 보다 작습니다");
+        throw std::invalid_argument(vn::tr("깜빡임 칸 재기: ", "Measuring flicker cells: frame ") +
+                                    std::to_string(y.h) + "×" + std::to_string(y.w) +
+                                    vn::tr(" 장이 칸 ", " is smaller than the cell grid ") + std::to_string(gy) + "×" +
+                                    std::to_string(gx) + vn::tr(" 보다 작습니다", ""));
       std::vector<double> sorted = cell;
       std::sort(sorted.begin(), sorted.end());
       double lo = percentileSorted(sorted, FL_LO_PCT), hi = percentileSorted(sorted, FL_HI_PCT), s = 0;

@@ -13,6 +13,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use crate::engine::{self, Result, Settings};
+use crate::lang::tr;
 use crate::npy;
 use crate::photo::{self, Target};
 use crate::progress::{self, say};
@@ -78,7 +79,10 @@ pub fn apply_source(src: &mut Source, cfg: &Value) {
 pub fn run(path: &str, src: &Source, out: &str, settings: &Value, cfg: &Value, o: &AllOpts, video_ext: &str) -> Result<Value> {
     let (set1, photo1) = save_pass1(out, settings, cfg, o)?;
     let (cfg2, out2, o2) = save_pass2(src, out, settings, cfg, o)?;
-    say("1/2단계: 디노이즈해서 중간 결과로 저장", json!({"ev": "pass", "pass": 1, "passes": 2}));
+    say(
+        tr("1/2단계: 디노이즈해서 중간 결과로 저장", "Step 1/2: denoising and saving an intermediate result"),
+        json!({"ev": "pass", "pass": 1, "passes": 2}),
+    );
     // 비교 영상: 원본은 1단계, 결과는 2단계 것만 씀 → 1단계 결과·2단계 원본 비교 영상은 안 만듦
     let o1 = AllOpts { trails: None, photo: photo1, video: (None, None), compare: (o.compare.0, false), ..o.clone() };
     let s1 = Settings::from_json(&set1)?;
@@ -89,13 +93,16 @@ pub fn run(path: &str, src: &Source, out: &str, settings: &Value, cfg: &Value, o
                 alongside(|pass1_done| st.follow(pass1_done, video_ext), || render::run_all(path, src, out, &s1, &o1, ".mov"));
             let stopped = match follow {
                 Ok(Err(e)) => Some(e),
-                Err(_) => Some("예기치 못한 오류".to_string()),
+                Err(_) => Some(tr("예기치 못한 오류", "Unexpected error").to_string()),
                 Ok(Ok(())) => None,
             };
             if let Some(e) = stopped {
                 say(
-                    &format!("바로바로 고치기 멈춤(남은 장은 1단계 뒤에): {e}"),
-                    json!({"ev": "note", "text": "바로바로 고치기를 멈추고 남은 장을 1단계 뒤에 고칩니다"}),
+                    &crate::t!(
+                        "바로바로 고치기 멈춤(남은 장은 1단계 뒤에): {e}",
+                        "Stopped fixing as it goes (remaining frames after step 1): {e}"
+                    ),
+                    json!({"ev": "note", "text": tr("바로바로 고치기를 멈추고 남은 장을 1단계 뒤에 고칩니다", "Stopped fixing as it goes. The remaining frames are fixed after step 1.")}),
                 );
             }
             (d1?, Some(st))
@@ -104,8 +111,8 @@ pub fn run(path: &str, src: &Source, out: &str, settings: &Value, cfg: &Value, o
     };
 
     // 2단계(사진: 아직 안 한 묶음만)
-    say("2/2단계: 깜빡임 한 번 더 잡는 중…", json!({"ev": "pass", "pass": 2, "passes": 2}));
-    let path2 = d1["output"].as_str().ok_or("1단계 결과가 없습니다")?.to_string();
+    say(tr("2/2단계: 깜빡임 한 번 더 잡는 중…", "Step 2/2: second flicker pass…"), json!({"ev": "pass", "pass": 2, "passes": 2}));
+    let path2 = d1["output"].as_str().ok_or(tr("1단계 결과가 없습니다", "No step 1 result"))?.to_string();
     let mut src2 = Source::open(&path2)?;
     apply_source(&mut src2, &cfg2);
     if let Some(st) = &stream {
@@ -141,7 +148,7 @@ fn save_pass1(out: &str, settings: &Value, cfg: &Value, o: &AllOpts) -> Result<(
     }
     render::save_cfg(out, &cfg1)?;
     if photo1.is_some() {
-        std::fs::create_dir_all(format!("{out}/lumas")).map_err(|e| format!("밝기 폴더: {e}"))?;
+        std::fs::create_dir_all(format!("{out}/lumas")).map_err(|e| crate::t!("밝기 폴더: {e}", "Brightness folder: {e}"))?;
     }
     Ok((set1, photo1))
 }
@@ -211,16 +218,17 @@ impl Stream {
         let count = o2.count;
         let stems = src.stems();
         let path2 = format!("{out}/frames");
-        std::fs::create_dir_all(&path2).map_err(|e| format!("사진 폴더: {e}"))?;
+        std::fs::create_dir_all(&path2).map_err(|e| crate::t!("사진 폴더: {e}", "Photo folder: {e}"))?;
         let ext = photo::out_ext("tiff");
         let files: Vec<PathBuf> = stems
             .get(start..start + count)
-            .ok_or("장 번호가 원본 밖입니다")?
+            .ok_or(tr("장 번호가 원본 밖입니다", "Frame number is outside the source"))?
             .iter()
             .map(|s| Path::new(&path2).join(format!("{s}{ext}")))
             .collect();
         let list: Vec<String> = files.iter().map(|f| f.file_name().unwrap_or_default().to_string_lossy().into_owned()).collect();
-        std::fs::write(format!("{path2}/{PLANNED}"), list.join("\n")).map_err(|e| format!("장 목록 쓰기: {e}"))?;
+        std::fs::write(format!("{path2}/{PLANNED}"), list.join("\n"))
+            .map_err(|e| crate::t!("장 목록 쓰기: {e}", "Writing frame list: {e}"))?;
         Ok(Stream {
             out: out.into(),
             out2: out2.into(),
@@ -262,7 +270,7 @@ impl Stream {
         }
         let s2 = Settings::from_json(&self.set2)?;
         let dir = render::analysis_dir(&self.out2);
-        std::fs::create_dir_all(&dir).map_err(|e| format!("분석 폴더: {e}"))?;
+        std::fs::create_dir_all(&dir).map_err(|e| crate::t!("분석 폴더: {e}", "Analysis folder: {e}"))?;
         let (gp, cp) = (format!("{dir}/g.npy"), format!("{dir}/cells.npy"));
         let mut old = npy::read::<f64>(&gp).ok().zip(npy::read::<f64>(&cp).ok()).filter(|((gs, _), _)| gs[..] == [self.count]);
         let mut g = old.as_mut().map_or(vec![1.0; self.count], |((_, g), _)| std::mem::take(g));
@@ -274,11 +282,11 @@ impl Stream {
             for k in lo..hi {
                 let (shape, v) = npy::read::<f32>(&self.luma_path(k))?;
                 if *dims.get_or_insert(shape.clone()) != shape {
-                    return Err("1단계 밝기 크기가 장마다 다릅니다".into());
+                    return Err(tr("1단계 밝기 크기가 장마다 다릅니다", "Step 1 brightness size differs between frames").into());
                 }
                 lumas.extend(v);
             }
-            let d = dims.ok_or("1단계 밝기가 없습니다")?;
+            let d = dims.ok_or(tr("1단계 밝기가 없습니다", "No step 1 brightness"))?;
             let (gw, cw) = engine::flicker_analysis(&lumas, hi - lo, d[0], d[1], &s2)?;
             let (gy, gx) = engine::flicker_grid(d[0], d[1], &s2)?;
             let n = gy * gx;
@@ -289,11 +297,12 @@ impl Stream {
             g[a..b].copy_from_slice(&gw[a - lo..b - lo]);
             c.1[a * n..b * n].copy_from_slice(&cw[(a - lo) * n..(b - lo) * n]);
         }
-        let (cshape, cv) = cells.ok_or("깜빡임 칸이 없습니다")?;
+        let (cshape, cv) = cells.ok_or(tr("깜빡임 칸이 없습니다", "No flicker cells"))?;
         npy::write(&gp, &[self.count], &g)?;
         npy::write(&cp, &cshape, &cv)?;
         let meta = json!({"frames": self.count, "moves": false});
-        std::fs::write(format!("{dir}/meta.json"), meta.to_string()).map_err(|e| format!("분석 기록: {e}"))
+        std::fs::write(format!("{dir}/meta.json"), meta.to_string())
+            .map_err(|e| crate::t!("분석 기록: {e}", "Analysis record: {e}"))
     }
 
     /// 2단계가 끝낸 묶음의 중간 사진 지우기(다 쓴 것)
@@ -314,9 +323,10 @@ impl Stream {
         let mut src2 = None;
         let s2 = Settings::from_json(&self.set2)?;
         let cfg2: Value = serde_json::from_slice(
-            &std::fs::read(format!("{}/settings.json", self.out2)).map_err(|e| format!("2단계 기록: {e}"))?,
+            &std::fs::read(format!("{}/settings.json", self.out2))
+                .map_err(|e| crate::t!("2단계 기록: {e}", "Step 2 record: {e}"))?,
         )
-        .map_err(|e| format!("2단계 기록 형식: {e}"))?;
+        .map_err(|e| crate::t!("2단계 기록 형식: {e}", "Step 2 record format: {e}"))?;
         let mem = engine::total_memory_gb() * STREAM_MEM_FRACTION;
         for (a, b) in self.edges() {
             if self.done(a) {

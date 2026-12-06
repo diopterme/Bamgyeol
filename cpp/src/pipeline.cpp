@@ -1,6 +1,7 @@
 #include "pipeline.h"
 
 #include "edge.h"
+#include "lang.h"
 #include "parallel.h"
 #include "prof.h"
 
@@ -435,7 +436,8 @@ void stepSkies(const Plane& refY, const std::vector<StarCand>& refC,
 
 FixedSky measureSky(const std::vector<const Plane*>& ys, int mid, const Plane& sky) {
   const Plane& ref = *ys.at(mid);
-  if (sky.h != ref.h || sky.w != ref.w) throw std::invalid_argument("하늘 지도 크기가 장과 다릅니다");
+  if (sky.h != ref.h || sky.w != ref.w)
+    throw std::invalid_argument(vn::tr("하늘 지도 크기가 장과 다릅니다", "Sky mask size differs from the frame"));
   size_t n = ys.size();
   std::vector<std::vector<StarCand>> c(n);
   std::vector<Points> pt(n);
@@ -492,7 +494,7 @@ FixedSky unpackSky(const double* v, int& fw) {
   FixedSky f;
   int kind = int(v[0]);
   if (kind < SkyModel::None || kind > SkyModel::Curved || v[2] < 1)
-    throw std::invalid_argument("하늘 움직임 값이 잘못됐습니다");
+    throw std::invalid_argument(vn::tr("하늘 움직임 값이 잘못됐습니다", "Invalid sky motion value"));
   f.m.kind = SkyModel::Kind(kind);
   f.off = int(v[1]);
   fw = int(v[2]);
@@ -536,7 +538,8 @@ std::vector<Image> alignedNeighbors(const Frames& frames, int t, const Settings&
   std::vector<Image> out;
   std::vector<int> js = idx ? *idx : timeIndex(int(frames.size()), t, s);
   if (s.align == Align::Sky) {
-    if (!sky) throw std::invalid_argument("하늘 맞추기에는 하늘 지도가 필요합니다");
+    if (!sky)
+      throw std::invalid_argument(vn::tr("하늘 맞추기에는 하늘 지도가 필요합니다", "Sky alignment needs a sky mask"));
     std::vector<SkyGround> sg(js.size());
     Points pRef;
     for (size_t i = 0; i < js.size(); ++i) {
@@ -814,7 +817,9 @@ DenoiseKnobs denoiseKnobs(const Settings& s) {
 }
 
 void requireSupported(const Settings& s) {
-  if (s.spatial == Spatial::Patch) throw std::invalid_argument("닮은 조각 다듬기(patch)는 아직 C++ 코어에 없습니다");
+  if (s.spatial == Spatial::Patch)
+    throw std::invalid_argument(vn::tr("닮은 조각 다듬기(patch)는 아직 C++ 코어에 없습니다",
+                                       "Patch smoothing (patch) is not in the C++ core yet"));
 }
 
 Image spatial(const Image& img, const Settings& s, const Plane* scale) {

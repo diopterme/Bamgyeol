@@ -71,7 +71,7 @@ def enums():
                    + f'  }}\n  return "";\n}}\n'
                    f"inline void parseChoice(const std::string& t, {t}& v) {{\n"
                    + "".join(f'  if (t == "{o}") {{\n    v = {t}::{camel(o)};\n    return;\n  }}\n' for o in names)
-                   + f'  throw std::invalid_argument("{k}는 [{listed}] 중 하나여야 합니다: " + t);\n}}\n')
+                   + f'  throw std::invalid_argument(std::string(tr("{k}는 [{listed}] 중 하나여야 합니다: ", "{k} must be one of [{listed}]: ")) + t);\n}}\n')
     return "\n".join(out)
 
 
@@ -81,10 +81,10 @@ def validate_body():
     for k, (lo, hi) in RANGES.items():
         if isinstance(DEFAULTS[k], list):   # by_size: 세 값 각각
             checks.append(f"  for (double v : s.{k})\n    if (!(v >= {lo!r} && v <= {hi!r}))\n"
-                          f'      throw std::invalid_argument("{k}는 {lo}~{hi} 사이여야 합니다: " + std::to_string(v));')
+                          f'      throw std::invalid_argument(std::string(tr("{k}는 {lo}~{hi} 사이여야 합니다: ", "{k} must be between {lo} and {hi}: ")) + std::to_string(v));')
             continue
         checks.append(f"  if (!(s.{k} >= {lo!r} && s.{k} <= {hi!r}))\n"
-                      f'    throw std::invalid_argument("{k}는 {lo}~{hi} 사이여야 합니다: " + std::to_string(s.{k}));')
+                      f'    throw std::invalid_argument(std::string(tr("{k}는 {lo}~{hi} 사이여야 합니다: ", "{k} must be between {lo} and {hi}: ")) + std::to_string(s.{k}));')
     return "\n".join(checks)
 
 
@@ -96,6 +96,8 @@ def header():
 #include <array>
 #include <stdexcept>
 #include <string>
+
+#include "lang.h"
 
 namespace vn {{
 
@@ -114,8 +116,8 @@ struct Settings {{
 
 inline void validate(const Settings& s) {{
 {body}
-  if (s.window % 2 == 0) throw std::invalid_argument("겹칠 장 수는 홀수여야 합니다(가운데 장 기준)");
-  if (s.chroma_window && s.chroma_window % 2 == 0) throw std::invalid_argument("색 겹칠 장 수는 0 이거나 홀수여야 합니다");
+  if (s.window % 2 == 0) throw std::invalid_argument(tr("겹칠 장 수는 홀수여야 합니다(가운데 장 기준)", "Frames to stack must be odd (centered on the current frame)"));
+  if (s.chroma_window && s.chroma_window % 2 == 0) throw std::invalid_argument(tr("색 겹칠 장 수는 0 이거나 홀수여야 합니다", "Color frames to stack must be 0 or odd"));
 }}
 
 // 화면용 설정 표: key·type(bool/int/float/choice/triple)·default·min·max·choices·rule(odd/zero_or_odd)

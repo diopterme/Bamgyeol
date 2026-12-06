@@ -12,6 +12,7 @@
 #include "even.h"
 #include "filters.h"
 #include "gpu/gpu.h"
+#include "lang.h"
 #include "noise_profile.h"
 #include "parallel.h"
 #include "prof.h"
@@ -416,7 +417,8 @@ struct StatsAcc {
     for (size_t f = 0; f < m4; ++f) {
       firstS[f] = (f * hw + cstep - 1) / cstep;
       if (f && dySamples[f].size() != (((f + 1) * hw + cstep - 1) / cstep) - firstS[f])
-        throw std::logic_error("띠 처리: 노이즈 표본 수가 다릅니다");
+        throw std::logic_error(
+            vn::tr("띠 처리: 노이즈 표본 수가 다릅니다", "Strip processing: noise sample count differs"));
     }
     return noiseScale(
         cb,

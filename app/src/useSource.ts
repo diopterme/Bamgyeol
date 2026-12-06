@@ -19,6 +19,7 @@ import {
 import { KNOBS } from "./knobdefs";
 import type { View } from "./previewTiles";
 import { loadPlace, savePlace } from "./prefs";
+import { t } from "./i18n";
 
 export type Tab = "open" | "prep" | "adj" | "save" | "set";
 // at = 단계마다 시작한 때(ms), done·total = 근처 읽기 장 수
@@ -170,7 +171,7 @@ function useBackendEvents(st: St, refs: Refs, resume: () => void, toast: (m: str
         if (ev.step === "luma") return setFull(f => f && { ...f, done: ev.done ?? f.done, total: ev.total ?? f.total, at: Date.now() });
         setFull(null);
         if (ev.step === "done" && ev.flicker) setFlk(ev.flicker);
-        else toast(`밝기 훑기 실패: ${ev.text ?? ""}`);
+        else toast(t(`밝기 훑기 실패: ${ev.text ?? ""}`, `Brightness scan failed: ${ev.text ?? ""}`));
       }),
     ];
     return () => un.forEach(p => p.then(f => f()));

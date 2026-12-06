@@ -7,10 +7,11 @@ import { REMOTE, type Settings } from "./api";
 import { HdrPainter, gpuDevice, type Item } from "./hdr";
 import { diffBitmap, useLayer, wantRect, type Got, type Rect, type View } from "./previewTiles";
 import { usePanZoom, type Tools } from "./usePanZoom";
+import { t } from "./i18n";
 
 export type Layer = "orig" | "A";
 export type Panes = { kind: "split" | "side" | "single" | "diff"; left: Layer; right?: Layer; labels: [string, string?] };
-export const ZOOM_HOW = matchMedia("(pointer: coarse)").matches ? "두 손가락을 벌리면" : "휠을 돌리면"; // 확대하는 법(안내 글)
+export const ZOOM_HOW = matchMedia("(pointer: coarse)").matches ? t("두 손가락을 벌리면", "spread two fingers") : t("휠을 돌리면", "scroll the wheel"); // 확대하는 법(안내 글)
 
 type Layers = Record<Layer, { tiles: Got[] }>;
 type Place = (g: { r: Rect }) => { x: number; y: number; w: number; h: number };
@@ -277,9 +278,11 @@ function Status({ L, hint, note }: { L: LayerSet; hint?: string; note?: string }
     <>
       {busy &&
         (L.A.busy && !L.A.tiles.length ? (
-          <span className="busy big">결과 그리는 중…</span>
+          <span className="busy big">{t("결과 그리는 중…", "Drawing the result…")}</span>
         ) : (
-          <span className="busy">{rough ? "대략 그림이에요. 원래 크기로 계산 중…" : "계산 중…"}</span>
+          <span className="busy">
+            {rough ? t("대략 그림이에요. 원래 크기로 계산 중…", "Rough preview. Calculating at full size…") : t("계산 중…", "Calculating…")}
+          </span>
         ))}
       {hint && <span className="hint">{hint}</span>}
       {note && <span className="lb c">{note}</span>}

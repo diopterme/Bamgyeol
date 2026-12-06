@@ -38,11 +38,14 @@ pub fn full_msg(dir: &str, need: Option<f64>) -> String {
         Some(Component::Prefix(p)) => format!("{} ", p.as_os_str().to_string_lossy()),
         _ => String::new(),
     };
-    let left = free_gb(dir).map(|f| format!("남은 {f:.1}GB"));
-    let need = need.map(|n| format!("적어도 {n:.1}GB 필요"));
+    let left = free_gb(dir).map(|f| crate::t!("남은 {f:.1}GB", "{f:.1}GB free"));
+    let need = need.map(|n| crate::t!("적어도 {n:.1}GB 필요", "needs at least {n:.1}GB"));
     let why = [left, need].into_iter().flatten().collect::<Vec<_>>().join(", ");
-    let why = if why.is_empty() { why } else { format!("({why})") };
-    format!("저장할 {drive}드라이브 공간이 모자라 멈췄습니다{why}. 공간을 비운 뒤 이어가기를 누르세요")
+    let why = if why.is_empty() { why } else { crate::t!("({why})", " ({why})") };
+    crate::t!(
+        "저장할 {drive}드라이브 공간이 모자라 멈췄습니다{why}. 공간을 비운 뒤 이어가기를 누르세요",
+        "Stopped because the destination {drive}drive is out of space{why}. Free up space, then press resume."
+    )
 }
 
 #[cfg(test)]

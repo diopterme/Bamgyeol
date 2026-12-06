@@ -2,6 +2,7 @@
 // 개발 서버(npm run dev)에서 화면만 볼 때는 mock.ts 가 흉내 냄.
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { listen as tauriListen } from "@tauri-apps/api/event";
+import { t } from "./i18n";
 
 export const IN_TAURI = "__TAURI_INTERNALS__" in window;
 /** 다른 기기 브라우저로 서버에 붙은 화면(파일은 서버 드라이브의 것) */
@@ -19,7 +20,7 @@ async function remoteCall<T>(cmd: string, args?: Record<string, unknown>): Promi
   try {
     r = await fetch(`/api/call/${cmd}`, { method: "POST", headers: API_HEAD, body: JSON.stringify(args ?? {}) });
   } catch {
-    throw "서버에 연결할 수 없어요";
+    throw t("서버에 연결할 수 없어요", "Can't connect to the server");
   }
   if (!r.ok) throw await r.text(); // 앱처럼 오류는 글 그대로
   return (r.headers.get("Content-Type")?.startsWith("application/json") ? r.json() : r.arrayBuffer()) as Promise<T>;
@@ -214,7 +215,7 @@ function wsLink(): Promise<WsLink | null> {
     ws.onmessage = receive(waiting);
     ws.onclose = () => {
       linkP = null; // 다음 요청 때 다시 연결
-      while (waiting.length) waiting.shift()!.reject(new Error("미리보기 연결이 끊겼어요"));
+      while (waiting.length) waiting.shift()!.reject(new Error(t("미리보기 연결이 끊겼어요", "Lost the preview connection")));
     };
     await new Promise((ok, fail) => {
       ws.onopen = ok;
@@ -327,10 +328,15 @@ const VIDEO_EXTS = ["mov", "mp4", "mkv", "m4v", "mxf", "avi"];
 
 /** 파일·폴더 고르기 창 */
 export async function pick(directory: boolean): Promise<string | null> {
-  if (REMOTE) return remotePick(directory ? { mode: "dir", title: "폴더 고르기" } : { mode: "file", exts: VIDEO_EXTS, title: "영상 파일 고르기" });
+  if (REMOTE)
+    return remotePick(
+      directory
+        ? { mode: "dir", title: t("폴더 고르기", "Choose a folder") }
+        : { mode: "file", exts: VIDEO_EXTS, title: t("영상 파일 고르기", "Choose a video file") },
+    );
   if (!IN_TAURI) return directory ? "/예시/사진 묶음" : "/예시/청량산 고정 타임랩스.mov";
   const { open } = await import("@tauri-apps/plugin-dialog");
-  const r = await open({ directory, multiple: false, filters: directory ? undefined : [{ name: "영상", extensions: VIDEO_EXTS }] });
+  const r = await open({ directory, multiple: false, filters: directory ? undefined : [{ name: t("영상", "Video"), extensions: VIDEO_EXTS }] });
   return typeof r === "string" ? r : null;
 }
 
@@ -344,6 +350,13 @@ export async function onDrop(f: (paths: string[] | null, over: boolean) => void)
     else if (p.type === "leave") f(null, false);
     else f(null, true);
   });
+}
+
+/** 바깥 링크: 앱은 기본 브라우저로(열 수 있는 주소는 capabilities/default.json), 원격은 새 탭 */
+export async function openLink(url: string) {
+  if (!IN_TAURI) return void window.open(url, "_blank", "noopener");
+  const { openUrl } = await import("@tauri-apps/plugin-opener");
+  await openUrl(url);
 }
 
 export async function reveal(path: string) {
@@ -365,16 +378,16 @@ export function sigmaRow(flat: number[], nb: number, bins: number, c: number, b:
 }
 
 export async function saveFile(name: string): Promise<string | null> {
-  if (REMOTE) return remotePick({ mode: "save", name, exts: ["json"], title: "노이즈 기록 저장" });
+  if (REMOTE) return remotePick({ mode: "save", name, exts: ["json"], title: t("노이즈 기록 저장", "Save noise profile") });
   if (!IN_TAURI) return null;
   const { save } = await import("@tauri-apps/plugin-dialog");
-  return save({ defaultPath: name, filters: [{ name: "노이즈 기록", extensions: ["json"] }] });
+  return save({ defaultPath: name, filters: [{ name: t("노이즈 기록", "Noise profile"), extensions: ["json"] }] });
 }
 
 export async function openFile(): Promise<string | null> {
-  if (REMOTE) return remotePick({ mode: "file", exts: ["json"], title: "노이즈 기록 열기" });
+  if (REMOTE) return remotePick({ mode: "file", exts: ["json"], title: t("노이즈 기록 열기", "Open noise profile") });
   if (!IN_TAURI) return null;
   const { open } = await import("@tauri-apps/plugin-dialog");
-  const r = await open({ multiple: false, filters: [{ name: "노이즈 기록", extensions: ["json"] }] });
+  const r = await open({ multiple: false, filters: [{ name: t("노이즈 기록", "Noise profile"), extensions: ["json"] }] });
   return typeof r === "string" ? r : null;
 }

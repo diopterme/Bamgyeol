@@ -338,7 +338,8 @@ void launchBlocks(const float* band, const float* guide, int w, int bw, int bh, 
 Image denoiseYcc(const Image& ycc, const std::vector<NoiseProfile>& profiles, const DenoiseKnobs& k) {
   VN_PROF("gpu.denoise");
   CallScope cs("denoise");
-  if (!denoiseSupported(k)) throw std::logic_error("GPU 다듬기: 지원 안 하는 손잡이");
+  if (!denoiseSupported(k))
+    throw std::logic_error(vn::tr("GPU 다듬기: 지원 안 하는 손잡이", "GPU smoothing: unsupported setting"));
   int h = ycc[0].h, w = ycc[0].w;
   size_t bytes = ycc[0].size() * sizeof(float);
   Image out{outPlane(h, w), outPlane(h, w), outPlane(h, w)};
@@ -446,7 +447,7 @@ std::vector<Plane> buildPyramid(const Plane& x, int levels) {
   out.emplace_back(cur.h, cur.w, uninit);
   check(
       cudaMemcpyAsync(out.back().v.data(), cur.p, out.back().size() * sizeof(float), cudaMemcpyDeviceToHost, stream()),
-      "내리기");
+      vn::tr("내리기", "download"));
   finish("buildPyramid");
   return out;
 }
@@ -469,7 +470,7 @@ std::vector<Plane> gaussianLevels(const Plane& x, int levels) {
   out.emplace_back(cur.h, cur.w, uninit);
   check(
       cudaMemcpyAsync(out.back().v.data(), cur.p, out.back().size() * sizeof(float), cudaMemcpyDeviceToHost, stream()),
-      "내리기");
+      vn::tr("내리기", "download"));
   finish("gaussianLevels");
   return out;
 }

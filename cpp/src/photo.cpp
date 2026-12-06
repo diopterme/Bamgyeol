@@ -10,6 +10,7 @@
 #include <stdexcept>
 
 #include "extras.h"
+#include "lang.h"
 #include "parallel.h"
 
 #ifdef VN_HAS_LIBRAW
@@ -47,7 +48,7 @@ M3 rgbToXyz(const std::string& name) {
       {"p3", {{{0.680, 0.320}, {0.265, 0.690}, {0.150, 0.060}}}},
       {"bt2020", {{{0.708, 0.292}, {0.170, 0.797}, {0.131, 0.046}}}}};
   auto it = P.find(name);
-  if (it == P.end()) throw std::invalid_argument("모르는 색 상자: " + name);
+  if (it == P.end()) throw std::invalid_argument(vn::tr("모르는 색 상자: ", "Unknown color primaries: ") + name);
   M3 xyz;
   for (int c = 0; c < 3; ++c) {
     auto [x, y] = it->second[c];
@@ -67,7 +68,8 @@ M3 rgbToXyz(const std::string& name) {
 constexpr double RAW_NITS = 1000.0; // photo_seq.RAW_NITS: 센서 꽉 참 = 1000nit 로 놓고 PQ 로
 
 void rawCheck(int code, const char* what) {
-  if (code != LIBRAW_SUCCESS) throw std::runtime_error(std::string("RAW ") + what + " 실패: " + libraw_strerror(code));
+  if (code != LIBRAW_SUCCESS)
+    throw std::runtime_error(std::string("RAW ") + what + vn::tr(" 실패: ", " failed: ") + libraw_strerror(code));
 }
 
 // rawpy.Params(use_camera_wb=True, output_color=Rec2020, output_bps=16, gamma=(1,1), no_auto_bright=True, user_flip=0)
@@ -149,8 +151,11 @@ std::array<unsigned, 4> blackPerChannel(LibRaw& lr) {
 void fixHotInPlace(LibRaw& lr) {
   auto& S = lr.imgdata.sizes;
   ushort* raw = lr.imgdata.rawdata.raw_image;
-  if (!raw) throw std::runtime_error("평평한 베이어 RAW 만 됩니다(이 RAW 는 형식이 다름)");
-  if (lr.imgdata.idata.filters < 1000) throw std::runtime_error("2×2 베이어 RAW 만 됩니다");
+  if (!raw)
+    throw std::runtime_error(vn::tr("평평한 베이어 RAW 만 됩니다(이 RAW 는 형식이 다름)",
+                                    "Only flat Bayer RAW is supported (this RAW has a different layout)"));
+  if (lr.imgdata.idata.filters < 1000)
+    throw std::runtime_error(vn::tr("2×2 베이어 RAW 만 됩니다", "Only 2×2 Bayer RAW is supported"));
   int pitch = S.raw_pitch / 2;
   auto vis = [&](int y, int x) -> ushort& { return raw[size_t(y + S.top_margin) * pitch + x + S.left_margin]; };
   auto black = blackPerChannel(lr);
@@ -255,7 +260,7 @@ bool rawSupported() { return true; }
 
 std::pair<int, int> rawSize(const char* path) {
   LibRaw lr;
-  rawCheck(lr.open_file(path), "열기");
+  rawCheck(lr.open_file(path), vn::tr("열기", "open"));
   return {lr.imgdata.sizes.height, lr.imgdata.sizes.width};
 }
 
@@ -263,17 +268,22 @@ std::pair<int, int> rawSize(const char* path) {
 // 안 고침).
 Image3<float> rawRgb(const char* path, int small) {
   auto lr = std::make_unique<LibRaw>();
-  rawCheck(lr->open_file(path), "열기");
-  rawCheck(lr->unpack(), "풀기");
+  rawCheck(lr->open_file(path), vn::tr("열기", "open"));
+  rawCheck(lr->unpack(), vn::tr("풀기", "unpack"));
   if (!small) fixHotInPlace(*lr);
   applyParams(*lr, small > 0);
-  rawCheck(lr->dcraw_process(), "현상");
-  if (lr->error_count() > 0) throw std::runtime_error("RAW 자료가 망가졌거나 지원 안 하는 형식입니다");
+  rawCheck(lr->dcraw_process(), vn::tr("현상", "develop"));
+  if (lr->error_count() > 0)
+    throw std::runtime_error(
+        vn::tr("RAW 자료가 망가졌거나 지원 안 하는 형식입니다", "RAW data is corrupted or in an unsupported format"));
   int err = 0;
   libraw_processed_image_t* img = lr->dcraw_make_mem_image(&err);
-  if (!img) throw std::runtime_error(std::string("RAW 그림 만들기 실패: ") + libraw_strerror(err));
+  if (!img)
+    throw std::runtime_error(std::string(vn::tr("RAW 그림 만들기 실패: ", "RAW image creation failed: ")) +
+                             libraw_strerror(err));
   std::unique_ptr<libraw_processed_image_t, void (*)(libraw_processed_image_t*)> hold(img, LibRaw::dcraw_clear_mem);
-  if (img->colors != 3 || img->bits != 16) throw std::runtime_error("RAW 현상 결과가 16비트 RGB 가 아닙니다");
+  if (img->colors != 3 || img->bits != 16)
+    throw std::runtime_error(vn::tr("RAW 현상 결과가 16비트 RGB 가 아닙니다", "RAW develop result is not 16-bit RGB"));
   int h = img->height, w = img->width;
   const uint16_t* d = reinterpret_cast<const uint16_t*>(img->data);
   Image3<float> lin{Plane(h, w, uninit), Plane(h, w, uninit), Plane(h, w, uninit)};
@@ -291,7 +301,10 @@ Image3<float> rawRgb(const char* path, int small) {
 #else
 bool rawSupported() { return false; }
 
-[[noreturn]] static void noRaw() { throw std::runtime_error("이 판은 RAW 를 못 읽습니다(LibRaw 없이 만듦)"); }
+[[noreturn]] static void noRaw() {
+  throw std::runtime_error(
+      vn::tr("이 판은 RAW 를 못 읽습니다(LibRaw 없이 만듦)", "This build cannot read RAW (built without LibRaw)"));
+}
 std::pair<int, int> rawSize(const char*) { noRaw(); }
 Image3<float> rawRgb(const char*, int) { noRaw(); }
 #endif

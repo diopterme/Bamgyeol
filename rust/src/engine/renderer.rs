@@ -3,6 +3,7 @@ use std::ffi::c_int;
 use std::ptr;
 
 use super::{check, cstr, ffi, last_error, profile_len, CodeScale, Image, Result, Settings, SKY_MOTION_LEN};
+use crate::lang::tr;
 
 pub struct RendererSetup<'a> {
     pub settings: &'a Settings,
@@ -128,7 +129,7 @@ impl Renderer {
     /// 손으로 잰 노이즈 기록(평평한 배열, profile_len)을 영상 전체에 고정. 장을 넣기 전에
     pub fn fix_profiles(&mut self, data: &[f64]) -> Result<()> {
         if data.len() != profile_len() {
-            return Err("노이즈 기록 크기가 다릅니다".into());
+            return Err(tr("노이즈 기록 크기가 다릅니다", "Noise profile size does not match").into());
         }
         check(unsafe { ffi::vn_renderer_fix_profiles(self.0, data.as_ptr()) })
     }
@@ -136,7 +137,7 @@ impl Renderer {
     /// 한 번 잰 하늘 움직임(measure_sky 값, 설정 sky_hold 일 때 씀). 장을 넣기 전에
     pub fn hold_sky(&mut self, v: &[f64]) -> Result<()> {
         if v.len() != SKY_MOTION_LEN {
-            return Err("하늘 움직임 값 크기가 다릅니다".into());
+            return Err(tr("하늘 움직임 값 크기가 다릅니다", "Sky motion value size does not match").into());
         }
         check(unsafe { ffi::vn_renderer_hold_sky(self.0, v.as_ptr()) })
     }

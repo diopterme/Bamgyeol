@@ -2,6 +2,8 @@
 name = "vn"
 version = "0.1.0"
 edition = "2021"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/diopterme/bamgyeol"
 description = "노이즈 제거 엔진(C++ 코어)의 Rust 입구 + 영상 입출력"
 
 [lib]
@@ -20,6 +22,7 @@ png = "0.18"
 zune-jpeg = "0.5"
 jpeg-encoder = "0.6"
 clap = { version = "4", features = ["derive"] }
+sys-locale = "0.3"   # 화면 글 언어(lang.rs)
 
 [profile.release]
 debug = 1

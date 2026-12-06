@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use crate::as_le_bytes;
 use crate::engine::{self, CodeScale, Image, OutSpec, Output, Renderer, RendererSetup, Result, Settings};
+use crate::lang::tr;
 use crate::media::{self, Pipe, VideoOut};
 use crate::npy;
 use crate::photo::{self, OutSettings};
@@ -76,10 +77,10 @@ impl PhotoOut {
             small.luma_small(&self.out.transfer, matrix, &mut v)?;
             let (p, done) = (format!("{dir}/{:06}.part.npy", j.k), format!("{dir}/{:06}.npy", j.k));
             npy::write(&p, &[h, w], &v)?;
-            io(std::fs::rename(&p, &done), "밝기 이름 바꾸기")?;
+            io(std::fs::rename(&p, &done), tr("밝기 이름 바꾸기", "Renaming brightness file"))?;
         }
         // 다 쓴 것만 진짜 이름 → 멈췄을 때 반쯤 쓴 사진이 남지 않음
-        io(std::fs::rename(&part, &path), "사진 이름 바꾸기")
+        io(std::fs::rename(&part, &path), tr("사진 이름 바꾸기", "Renaming photo"))
     }
 }
 
@@ -93,7 +94,7 @@ fn saver_loop(rx: &Mutex<Receiver<PhotoJob>>, po: &PhotoOut) -> Result<()> {
             // 일꾼이 panic 으로 죽으면 넘기는 쪽이 영원히 기다림 → 오류로 바꿔 받음
             Ok(j) if failed.is_none() => {
                 failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| po.save(j)))
-                    .unwrap_or_else(|_| Err("사진 저장 중 예기치 못한 오류".into()))
+                    .unwrap_or_else(|_| Err(tr("사진 저장 중 예기치 못한 오류", "Unexpected error while saving photo").into()))
                     .err()
             }
             Ok(_) => {}
@@ -136,7 +137,13 @@ impl Progress {
                     ev["thumb"] = self.thumb.clone().into();
                     self.last = Some(Instant::now());
                 }
-                Err(e) => eprintln!("최근 완성 장 그림 저장 실패(계속함): {e}"),
+                Err(e) => eprintln!(
+                    "{}",
+                    crate::t!(
+                        "최근 완성 장 그림 저장 실패(계속함): {e}",
+                        "Could not save the latest frame thumbnail (continuing): {e}"
+                    )
+                ),
             }
         }
         println!("{ev}");
@@ -166,7 +173,7 @@ fn save_thumb(path: &str, rgb: &[u8], w: usize, h: usize) -> Result<()> {
     jpeg_encoder::Encoder::new_file(&part, 85)
         .and_then(|e| e.encode(rgb, w as u16, h as u16, jpeg_encoder::ColorType::Rgb))
         .map_err(|e| format!("JPG: {e}"))?;
-    io(std::fs::rename(&part, path), "그림 이름 바꾸기")
+    io(std::fs::rename(&part, path), tr("그림 이름 바꾸기", "Renaming image"))
 }
 
 impl Writer {
@@ -214,7 +221,7 @@ impl Writer {
                 }
                 drop(o);
                 prof::time("저장: 사진 일꾼에 넘기기 기다림", || saver.send(PhotoJob { rgb, h, w, k, seed }))
-                    .map_err(|_| "사진 저장 일꾼이 멈췄습니다".to_string())?;
+                    .map_err(|_| tr("사진 저장 일꾼이 멈췄습니다", "Photo saving worker stopped").to_string())?;
             }
         }
         match &mut self.before {
@@ -311,7 +318,7 @@ pub fn chunk(src: &Source, out: &str, s: &Settings, run: &ChunkRun, a: usize, b:
         done["stable_sec_per_frame"] = ((stamps[n - 1] - stamps[4]).as_secs_f64() / (n - 5) as f64).into();
     }
     prof::report(&format!("chunk {a}"));
-    io(std::fs::write(format!("{tag}.done"), done.to_string()), "조각 기록")
+    io(std::fs::write(format!("{tag}.done"), done.to_string()), tr("조각 기록", "Chunk record"))
 }
 
 /// 분석 결과(깜빡임 곱·하늘 지도·하늘 움직임)와 손으로 잰 노이즈로 창 처리기를 만듦
@@ -370,7 +377,7 @@ fn open_sink(
         return Ok((Sink::Video(media::video_writer(&format!("{tag}.mov"), info, &vo)?, vo), None));
     };
     let folder = format!("{out}/frames");
-    io(std::fs::create_dir_all(&folder), "사진 폴더")?;
+    io(std::fs::create_dir_all(&folder), tr("사진 폴더", "Photo folder"))?;
     let (o, _) = photo::output_settings(info, t, photo::Quality::from_settings(s))?;
     let stems = src.stems();
     let exif = match src {
@@ -444,10 +451,10 @@ fn run_frames(
             .collect();
         let res = compute(renderer, span, fin, &rrx, wtx, &mut stamps, t0);
         drop(rrx); // 읽기 스레드가 기다리고 있으면 풀어 줌
-        let wres = wthread.join().map_err(|_| "저장 스레드가 죽었습니다".to_string())?;
+        let wres = wthread.join().map_err(|_| tr("저장 스레드가 죽었습니다", "Saving thread died").to_string())?;
         // 사진 일꾼이 실패했으면 그 까닭이 먼저(저장 스레드 쪽은 "일꾼이 멈췄습니다"만 앎)
         for h in savers {
-            h.join().map_err(|_| "사진 저장 일꾼이 죽었습니다".to_string())??;
+            h.join().map_err(|_| tr("사진 저장 일꾼이 죽었습니다", "Photo saving worker died").to_string())??;
         }
         wres.and(res) // 저장이 먼저 멈췄으면 그 까닭이 먼저(계산 쪽은 "저장이 멈췄습니다"만 앎)
     })?;
@@ -462,8 +469,8 @@ fn receive_until(
     last: usize,
 ) -> Result<()> {
     while *next <= last {
-        let (k, pv) =
-            prof::time("본: 원본 기다림", || rrx.recv()).map_err(|_| "원본이 예상보다 일찍 끝났습니다".to_string())??;
+        let (k, pv) = prof::time("본: 원본 기다림", || rrx.recv())
+            .map_err(|_| tr("원본이 예상보다 일찍 끝났습니다", "Source ended earlier than expected").to_string())??;
         raw.insert(k, pv);
         *next += 1;
     }
@@ -493,9 +500,11 @@ fn compute(
     let mut next = lo;
     let give = move |o: Output, raw: &mut BTreeMap<usize, Vec<u8>>| -> Result<()> {
         let k = o.frame() as usize;
-        let small = raw.remove(&k).ok_or_else(|| format!("{k} 장 원본 미리보기가 없습니다"))?;
+        let small =
+            raw.remove(&k).ok_or_else(|| crate::t!("{k} 장 원본 미리보기가 없습니다", "No source preview for frame {k}"))?;
         let seed = (k - a + 1) as u64; // 장마다 다른 디더 결(파이썬 판과 같은 차례)
-        prof::time("본: 저장 넘기기 기다림", || wtx.send((o, small, seed))).map_err(|_| "저장이 멈췄습니다".to_string())
+        prof::time("본: 저장 넘기기 기다림", || wtx.send((o, small, seed)))
+            .map_err(|_| tr("저장이 멈췄습니다", "Saving stopped").to_string())
     };
     // 엔진이 마무리에서 미리보기까지 만들 때: 비교 영상이 없으면 화면 그림 때만(THUMB_EVERY)
     let mut thumb_at: Option<Instant> = None;
@@ -521,7 +530,14 @@ fn compute(
         let keep_from = (t + 1).saturating_sub(half).min(t.saturating_sub(1));
         raw.retain(|&k, _| k >= keep_from);
         stamps.push(Instant::now());
-        println!("chunk {a}: {t} ({:.1}초/장)", t0.elapsed().as_secs_f64() / (t - a + 1) as f64);
+        println!(
+            "{}",
+            crate::t!(
+                "chunk {a}: {t} ({:.1}초/장)",
+                "chunk {a}: {t} ({:.1}s/frame)",
+                t0.elapsed().as_secs_f64() / (t - a + 1) as f64
+            )
+        );
     }
     if let Some(o) = prof::time("본: 마지막 계산(flush)", || renderer.flush())? {
         give(o, &mut raw)?;

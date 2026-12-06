@@ -40,7 +40,7 @@ impl Near {
             let end = (k..hi).find(|j| self.lumas.contains_key(j)).unwrap_or(hi);
             let (l, t, sh, sw) = src.small_lumas(k, end - k, &|d| progress(before + d, todo))?;
             if t < end - k {
-                return Err(format!("{}~{}번 장을 다 못 읽었습니다", k + 1, end));
+                return Err(vn::t!("{}~{}번 장을 다 못 읽었습니다", "Couldn't read all of frames {}-{}", k + 1, end));
             }
             self.dims = (sh, sw);
             for (j, v) in l.chunks_exact(sh * sw).enumerate() {
@@ -101,7 +101,7 @@ impl Flicker {
             let (a, z) = block_span(b, n);
             let mut l = Vec::with_capacity((z - a) * sh * sw);
             for k in a..z {
-                l.extend_from_slice(near.lumas.get(&k).ok_or("훑어 둔 밝기가 없습니다")?);
+                l.extend_from_slice(near.lumas.get(&k).ok_or(vn::lang::tr("훑어 둔 밝기가 없습니다", "No scanned brightness"))?);
             }
             let (g, cells) = engine::flicker_analysis(&l, z - a, sh, sw, s)?;
             let (b0, b1) = (b * BLOCK, ((b + 1) * BLOCK).min(n));

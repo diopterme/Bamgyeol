@@ -4,6 +4,7 @@ use std::path::Path;
 use std::process::Stdio;
 
 use crate::engine::Result;
+use crate::lang::tr;
 
 use super::{run, TOOL_ERROR_CHARS};
 
@@ -31,7 +32,7 @@ impl ExifTool {
             .spawn()?;
         let (Some(stdin), Some(out), Some(err)) = (child.stdin.take(), child.stdout.take(), child.stderr.take()) else {
             let _ = child.kill();
-            return Err(std::io::Error::other("exiftool 연결 실패"));
+            return Err(std::io::Error::other(tr("exiftool 연결 실패", "Could not connect to exiftool")));
         };
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
@@ -85,13 +86,16 @@ impl ExifTool {
         let r = self.exchange();
         drop(done);
         if timed_out.load(std::sync::atomic::Ordering::SeqCst) {
-            return Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "exiftool 이 답하지 않습니다"));
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                tr("exiftool 이 답하지 않습니다", "exiftool is not responding"),
+            ));
         }
         r
     }
 
     fn exchange(&mut self) -> std::io::Result<String> {
-        let ended = || std::io::Error::other("exiftool 이 끝났습니다");
+        let ended = || std::io::Error::other(tr("exiftool 이 끝났습니다", "exiftool exited"));
         let mut line = String::new();
         loop {
             line.clear();
@@ -161,12 +165,12 @@ pub(super) fn copy_exif(from: &Path, to: &Path) -> Result<()> {
     if !*HAVE.get_or_init(|| {
         let ok = crate::command("exiftool").arg("-ver").output().is_ok();
         if !ok {
-            let note = serde_json::json!({"ev": "note", "text": "촬영 정보 복사 도구가 없어 사진을 촬영 정보 없이 저장합니다"});
+            let note = serde_json::json!({"ev": "note", "text": tr("촬영 정보 복사 도구가 없어 사진을 촬영 정보 없이 저장합니다", "The EXIF copy tool is missing, so photos are saved without EXIF")});
             // 조각 프로세스는 기계용 줄을 stdout 에(본 프로세스가 화면으로 넘김)
             if crate::progress::lines() {
                 println!("{note}");
             } else {
-                crate::progress::say("exiftool 이 없어 촬영 정보 없이 저장합니다", note);
+                crate::progress::say(tr("exiftool 이 없어 촬영 정보 없이 저장합니다", "exiftool not found, saving without EXIF"), note);
             }
         }
         ok
@@ -186,11 +190,16 @@ pub(super) fn copy_exif(from: &Path, to: &Path) -> Result<()> {
     });
     match got {
         // 멈춘 것은 새로 띄워 다시 해도 또 멈출 수 있음 → 바로 알림
-        Some(Err(e)) if e.kind() == std::io::ErrorKind::TimedOut => {
-            Err(format!("촬영 정보 복사가 {}초 넘게 끝나지 않았습니다: {}", EXIF_TIMEOUT.as_secs(), from.display()))
-        }
+        Some(Err(e)) if e.kind() == std::io::ErrorKind::TimedOut => Err(crate::t!(
+            "촬영 정보 복사가 {}초 넘게 끝나지 않았습니다: {}",
+            "Copying EXIF did not finish within {} s: {}",
+            EXIF_TIMEOUT.as_secs(),
+            from.display()
+        )),
         Some(Ok(e)) if e.is_empty() => Ok(()),
-        Some(Ok(e)) => Err(format!("exiftool 실패: {}", crate::tool_error_tail(e.as_bytes(), TOOL_ERROR_CHARS))),
+        Some(Ok(e)) => {
+            Err(crate::t!("exiftool 실패: {}", "exiftool failed: {}", crate::tool_error_tail(e.as_bytes(), TOOL_ERROR_CHARS)))
+        }
         _ => run(crate::command("exiftool").args(EXIF_ARGS).arg(from).arg("-EXIF:all").arg(to), "exiftool").map(|_| ()),
     }
 }

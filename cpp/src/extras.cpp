@@ -1,4 +1,5 @@
 #include "extras.h"
+#include "lang.h"
 #include "parallel.h"
 
 #include <algorithm>
@@ -128,7 +129,9 @@ static void bgCells(const Plane& img, const Plane* sky, std::vector<double>& xs,
 static std::vector<double> fitBgCoef(const std::vector<double>& xs, const std::vector<double>& ys,
                                      const std::vector<double>& vals) {
   int nt = int(gradTerms(0, 0).size()), n = int(vals.size());
-  if (n < 3 * nt) throw std::invalid_argument("하늘 칸이 너무 적어 바탕을 잴 수 없습니다");
+  if (n < 3 * nt)
+    throw std::invalid_argument(
+        vn::tr("하늘 칸이 너무 적어 바탕을 잴 수 없습니다", "Too few sky cells to measure the background"));
   std::vector<char> keep(n, 1);
   std::vector<double> coef;
   for (int it = 0; it < GR_ITERS; ++it) {
@@ -140,7 +143,9 @@ static std::vector<double> fitBgCoef(const std::vector<double>& xs, const std::v
         b.push_back(vals[k]);
       }
     coef = lstsq(a, b, int(b.size()), nt);
-    if (coef.empty()) throw std::invalid_argument("하늘 칸이 너무 적어 바탕을 잴 수 없습니다");
+    if (coef.empty())
+      throw std::invalid_argument(
+          vn::tr("하늘 칸이 너무 적어 바탕을 잴 수 없습니다", "Too few sky cells to measure the background"));
     std::vector<double> res(n), kept;
     for (int k = 0; k < n; ++k) {
       res[k] = vals[k] - gradAt(xs[k], ys[k], coef);
@@ -211,7 +216,9 @@ PlaneD hotNoiseMap(const Plane& p, const Plane& med) {
   std::vector<double> a;
   for (double x : xs) a.insert(a.end(), {x, 1.0});
   auto ab = lstsq(a, ys, int(xs.size()), 2);
-  if (ab.empty()) throw std::invalid_argument("고장 점 노이즈를 잴 픽셀이 모자랍니다");
+  if (ab.empty())
+    throw std::invalid_argument(
+        vn::tr("고장 점 노이즈를 잴 픽셀이 모자랍니다", "Not enough pixels to measure hot pixel noise"));
   PlaneD out(p.h, p.w);
   parallelEach(p.size(), [&](size_t i) {
     out.v[i] = std::sqrt(std::max(ab[0] * std::max(double(med.v[i]), 0.0) + ab[1], 1e-12));

@@ -2,6 +2,7 @@
 // --intensity_target=P` 와 같은 값을 넣어 같은 파일이 나옴. cjxl 프로세스는 그림을 한 벌 더 들어 큰 장에서 메모리가
 // 모자라 통째 계산을 못 하게 됨. libjxl 이 없으면(빌드 때 못 찾음) vn_jxl_available() = 0 → Rust 가 cjxl 로.
 #include "vn_c.h"
+#include "lang.h"
 #include "vn_c_impl.h"
 
 #include <cstdio>
@@ -79,7 +80,7 @@ JxlColorEncoding colorOf(const std::string& p, const std::string& t) {
   else if (p == "bt709")
     ce.primaries = JXL_PRIMARIES_SRGB;
   else
-    throw std::invalid_argument("JXL 색 상자 없음: " + p);
+    throw std::invalid_argument(vn::tr("JXL 색 상자 없음: ", "Unknown JXL color primaries: ") + p);
   if (t == "pq")
     ce.transfer_function = JXL_TRANSFER_FUNCTION_PQ;
   else if (t == "hlg")
@@ -87,20 +88,22 @@ JxlColorEncoding colorOf(const std::string& p, const std::string& t) {
   else if (t == "sdr")
     ce.transfer_function = p == "bt2020" ? JXL_TRANSFER_FUNCTION_709 : JXL_TRANSFER_FUNCTION_SRGB;
   else
-    throw std::invalid_argument("JXL 밝기 방식 없음: " + t);
-  if (p == "bt709" && t != "sdr") throw std::invalid_argument("JXL 색 공간 없음: " + p + "/" + t);
+    throw std::invalid_argument(vn::tr("JXL 밝기 방식 없음: ", "Unknown JXL transfer function: ") + t);
+  if (p == "bt709" && t != "sdr")
+    throw std::invalid_argument(vn::tr("JXL 색 공간 없음: ", "Unsupported JXL color space: ") + p + "/" + t);
   return ce;
 }
 
 void check(JxlEncoderStatus s, const char* what) {
-  if (s != JXL_ENC_SUCCESS) throw std::runtime_error(std::string("JXL 저장 실패(") + what + ")");
+  if (s != JXL_ENC_SUCCESS)
+    throw std::runtime_error(std::string(vn::tr("JXL 저장 실패(", "JXL save failed (")) + what + ")");
 }
 
 void save(const char* path, const float* rgb, int h, int w, int bits, int effort, double distance, double peak,
           const std::string& prim, const std::string& tr) {
   auto enc = JxlEncoderMake(nullptr);
   auto runner = JxlThreadParallelRunnerMake(nullptr, JxlThreadParallelRunnerDefaultNumWorkerThreads());
-  check(JxlEncoderSetParallelRunner(enc.get(), JxlThreadParallelRunner, runner.get()), "일꾼");
+  check(JxlEncoderSetParallelRunner(enc.get(), JxlThreadParallelRunner, runner.get()), vn::tr("일꾼", "workers"));
   JxlBasicInfo bi;
   JxlEncoderInitBasicInfo(&bi);
   bi.xsize = uint32_t(w);
@@ -110,22 +113,22 @@ void save(const char* path, const float* rgb, int h, int w, int bits, int effort
   bi.num_color_channels = 3;
   bi.uses_original_profile = distance == 0 ? JXL_TRUE : JXL_FALSE;
   if (peak > 0) bi.intensity_target = float(peak);
-  check(JxlEncoderSetBasicInfo(enc.get(), &bi), "기본 정보");
+  check(JxlEncoderSetBasicInfo(enc.get(), &bi), vn::tr("기본 정보", "basic info"));
   JxlColorEncoding ce = colorOf(prim, tr);
-  check(JxlEncoderSetColorEncoding(enc.get(), &ce), "색");
+  check(JxlEncoderSetColorEncoding(enc.get(), &ce), vn::tr("색", "color"));
   JxlEncoderFrameSettings* fs = JxlEncoderFrameSettingsCreate(enc.get(), nullptr);
-  if (distance == 0) check(JxlEncoderSetFrameLossless(fs, JXL_TRUE), "손실 없음");
-  check(JxlEncoderSetFrameDistance(fs, float(distance)), "화질 거리");
-  check(JxlEncoderFrameSettingsSetOption(fs, JXL_ENC_FRAME_SETTING_EFFORT, effort), "꼼꼼함");
+  if (distance == 0) check(JxlEncoderSetFrameLossless(fs, JXL_TRUE), vn::tr("손실 없음", "lossless"));
+  check(JxlEncoderSetFrameDistance(fs, float(distance)), vn::tr("화질 거리", "distance"));
+  check(JxlEncoderFrameSettingsSetOption(fs, JXL_ENC_FRAME_SETTING_EFFORT, effort), vn::tr("꼼꼼함", "effort"));
   JxlBitDepth bd{JXL_BIT_DEPTH_FROM_PIXEL_FORMAT, 0, 0};
-  check(JxlEncoderSetFrameBitDepth(fs, &bd), "비트");
+  check(JxlEncoderSetFrameBitDepth(fs, &bd), vn::tr("비트", "bit depth"));
   JxlPixelFormat pf{3, JXL_TYPE_FLOAT, JXL_LITTLE_ENDIAN, 0};
-  check(JxlEncoderAddImageFrame(fs, &pf, rgb, size_t(h) * w * 3 * sizeof(float)), "장 넣기");
+  check(JxlEncoderAddImageFrame(fs, &pf, rgb, size_t(h) * w * 3 * sizeof(float)), vn::tr("장 넣기", "add frame"));
   JxlEncoderCloseInput(enc.get());
   OutFile out{openOut(path), path};
   if (!out.f) {
     out.ok = true; // 못 만들었으니 지울 것도 없음
-    throw std::runtime_error(std::string("파일을 못 만듦: ") + path);
+    throw std::runtime_error(std::string(vn::tr("파일을 못 만듦: ", "Could not create file: ")) + path);
   }
   std::vector<uint8_t> buf(1 << 22);
   for (;;) {
@@ -134,15 +137,15 @@ void save(const char* path, const float* rgb, int h, int w, int bits, int effort
     JxlEncoderStatus st = JxlEncoderProcessOutput(enc.get(), &next, &avail);
     size_t got = size_t(next - buf.data());
     if (got && std::fwrite(buf.data(), 1, got, out.f) != got)
-      throw std::runtime_error(std::string("파일 쓰기 실패: ") + path);
+      throw std::runtime_error(std::string(vn::tr("파일 쓰기 실패: ", "File write failed: ")) + path);
     if (st == JXL_ENC_NEED_MORE_OUTPUT) continue;
-    if (st != JXL_ENC_SUCCESS) throw std::runtime_error("JXL 저장 실패(압축)");
+    if (st != JXL_ENC_SUCCESS) throw std::runtime_error(vn::tr("JXL 저장 실패(압축)", "JXL save failed (encode)"));
     break;
   }
   out.ok = true;
   if (std::fclose(out.f) != 0) {
     removeOut(path);
-    throw std::runtime_error(std::string("파일 닫기 실패: ") + path);
+    throw std::runtime_error(std::string(vn::tr("파일 닫기 실패: ", "File close failed: ")) + path);
   }
 }
 #endif
@@ -162,11 +165,12 @@ int vn_jxl_available(void) {
 int vn_jxl_save(const char* path, const float* rgb, int h, int w, int bits, int effort, double distance, double peak,
                 const char* primaries, const char* transfer) {
   return vn::capi::guard([&] {
-    if (!path || !rgb || !primaries || !transfer || h <= 0 || w <= 0) throw std::invalid_argument("JXL 저장: 빈 값");
+    if (!path || !rgb || !primaries || !transfer || h <= 0 || w <= 0)
+      throw std::invalid_argument(vn::tr("JXL 저장: 빈 값", "JXL save: empty value"));
 #ifdef VN_HAS_JXL
     save(path, rgb, h, w, bits, effort, distance, peak, primaries, transfer);
 #else
-    throw std::runtime_error("이 판엔 앱 안 JXL 저장이 없습니다");
+    throw std::runtime_error(vn::tr("이 판엔 앱 안 JXL 저장이 없습니다", "This build has no built-in JXL saving"));
 #endif
   });
 }

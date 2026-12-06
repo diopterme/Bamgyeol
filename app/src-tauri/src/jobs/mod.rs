@@ -212,15 +212,16 @@ impl Jobs {
     /// stop / resume / remove / up / down
     pub fn act(&self, id: u64, act: &str) -> Result<(), String> {
         let mut q = lock(&self.q);
-        let i = q.jobs.iter().position(|j| j.id == id).ok_or("작업이 없습니다")?;
+        let i = q.jobs.iter().position(|j| j.id == id).ok_or(vn::lang::tr("작업이 없습니다", "No such job"))?;
         match act {
             "stop" => {
                 if q.jobs[i].state == "run" {
                     match q.stdin.as_mut().filter(|(sid, _)| *sid == id) {
-                        Some((sid, pipe)) => send_stop(pipe).map_err(|e| format!("멈춤 보내기 실패({sid}): {e}"))?,
+                        Some((sid, pipe)) => send_stop(pipe)
+                            .map_err(|e| vn::t!("멈춤 보내기 실패({sid}): {e}", "Couldn't send stop ({sid}): {e}"))?,
                         None => q.stop_asked = Some(id),
                     }
-                    q.jobs[i].message = "멈추는 중…".into();
+                    q.jobs[i].message = vn::lang::tr("멈추는 중…", "Stopping…").into();
                 } else if q.jobs[i].state == "wait" {
                     q.jobs[i].state = "paused".into();
                 }
@@ -233,7 +234,7 @@ impl Jobs {
             }
             "remove" => {
                 if q.jobs[i].state == "run" {
-                    return Err("돌고 있는 작업은 먼저 멈춰 주세요".into());
+                    return Err(vn::lang::tr("돌고 있는 작업은 먼저 멈춰 주세요", "Stop the running job first").into());
                 }
                 let j = q.jobs.remove(i);
                 if j.kind.is_none() {
@@ -243,7 +244,7 @@ impl Jobs {
             "up" if i > 0 => q.jobs.swap(i, i - 1),
             "down" if i + 1 < q.jobs.len() => q.jobs.swap(i, i + 1),
             "up" | "down" => {}
-            _ => return Err(format!("모르는 동작: {act}")),
+            _ => return Err(vn::t!("모르는 동작: {act}", "Unknown action: {act}")),
         }
         self.save(&q);
         self.wake.notify_all();
@@ -253,7 +254,7 @@ impl Jobs {
     /// 끌어 놓기 순서 바꾸기: id 를 to 자리로
     pub fn move_to(&self, id: u64, to: usize) -> Result<(), String> {
         let mut q = lock(&self.q);
-        let i = q.jobs.iter().position(|j| j.id == id).ok_or("작업이 없습니다")?;
+        let i = q.jobs.iter().position(|j| j.id == id).ok_or(vn::lang::tr("작업이 없습니다", "No such job"))?;
         let j = q.jobs.remove(i);
         let to = to.min(q.jobs.len());
         q.jobs.insert(to, j);

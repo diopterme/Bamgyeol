@@ -62,7 +62,8 @@ DP denoisePlaneGpu(Enc& e, const DP& plane, const std::vector<DP>& guides, const
 
 Image denoiseYcc(const Image& ycc, const std::vector<NoiseProfile>& profiles, const DenoiseKnobs& k) {
   VN_PROF("gpu.denoise");
-  if (!denoiseSupported(k)) throw std::logic_error("GPU 다듬기: 지원 안 하는 손잡이");
+  if (!denoiseSupported(k))
+    throw std::logic_error(vn::tr("GPU 다듬기: 지원 안 하는 손잡이", "GPU smoothing: unsupported setting"));
   int h = ycc[0].h, w = ycc[0].w;
   size_t n = ycc[0].size();
   Image out{Plane(h, w, uninit), Plane(h, w, uninit), Plane(h, w, uninit)};

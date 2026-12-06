@@ -16,7 +16,7 @@ pub fn open_source(st: &Ctx, path: String, settings: Value) -> Res<Value> {
     *lock(&st.session) = None; // 앞 원본의 장들을 먼저 놓음
     let src = Source::open(&path)?;
     if st.gen.load(Ordering::SeqCst) != my {
-        return Err("그만둠".into()); // 살펴보는 동안 그만두기·다른 것 열기
+        return Err(vn::lang::tr("그만둠", "Cancelled").into()); // 살펴보는 동안 그만두기·다른 것 열기
     }
     let mut info = session::info_json(&path, &src);
     info["gen"] = my.into();
@@ -70,7 +70,7 @@ fn open_behind(st: &App, my: u64, path: &str, src: Source, s: &Settings) {
 /// 열기 화면 큰 그림(gen 것): 앞 8바이트 = 높이·폭(u32 LE), 뒤 = RGB
 pub fn open_pic(st: &Ctx, gen: u64) -> Res<Vec<u8>> {
     let g = lock(&st.pic);
-    let (_, h, w, rgb) = g.as_ref().filter(|p| p.0 == gen).ok_or("그림이 없습니다")?;
+    let (_, h, w, rgb) = g.as_ref().filter(|p| p.0 == gen).ok_or(vn::lang::tr("그림이 없습니다", "No picture"))?;
     Ok(framed(&[*h, *w], rgb))
 }
 
@@ -133,7 +133,7 @@ fn scan_behind(st: &App, my: u64, run: u64, path: &str, s: &Settings) {
         let mut g = lock(&st.session);
         match g.as_mut() {
             Some(sess) if !stop() => sess.install_scan(scan, s).map(|_| sess.flicker_json()),
-            _ => Err("그만둠".into()),
+            _ => Err(vn::lang::tr("그만둠", "Cancelled").into()),
         }
     });
     if !stopped() {

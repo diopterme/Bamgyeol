@@ -1,4 +1,5 @@
 #include "color.h"
+#include "lang.h"
 #include "parallel.h"
 
 #include <algorithm>
@@ -55,13 +56,13 @@ Transfer parseTransfer(const std::string& s) {
   if (s == "pq") return Transfer::PQ;
   if (s == "hlg") return Transfer::HLG;
   if (s == "sdr") return Transfer::SDR;
-  throw std::invalid_argument("모르는 밝기 방식: " + s);
+  throw std::invalid_argument(vn::tr("모르는 밝기 방식: ", "Unknown transfer function: ") + s);
 }
 
 Matrix parseMatrix(const std::string& s) {
   if (s == "bt2020") return Matrix::BT2020;
   if (s == "bt709") return Matrix::BT709;
-  throw std::invalid_argument("모르는 색 행렬: " + s);
+  throw std::invalid_argument(vn::tr("모르는 색 행렬: ", "Unknown color matrix: ") + s);
 }
 
 namespace {

@@ -23,7 +23,7 @@ impl Session {
         self.sky_mark();
         let info = self.src.info();
         let (h, w) = (info.height, info.width);
-        let sky = self.sky.as_ref().ok_or("하늘 지도가 없습니다")?;
+        let sky = self.sky.as_ref().ok_or(vn::lang::tr("하늘 지도가 없습니다", "No sky mask"))?;
         let (mut small, sh, sw) = self.sky_edit.take().unwrap_or_else(|| vn::render::sky_shrink(sky, h, w));
         let k = vn::render::sky_edit_step(w) as f64;
         for &[x, y, r, v] in dabs {
@@ -54,7 +54,7 @@ impl Session {
     pub fn set_sky(&mut self, sky: Vec<f32>, edited: bool) -> Result<()> {
         let info = self.src.info();
         if sky.len() != info.height * info.width {
-            return Err("하늘 지도 크기가 원본과 다릅니다".into());
+            return Err(vn::lang::tr("하늘 지도 크기가 원본과 다릅니다", "The sky mask size differs from the source").into());
         }
         let (h, w) = (info.height, info.width);
         self.sky_mark();
@@ -102,7 +102,7 @@ impl Session {
     pub fn sky_step(&mut self, redo: bool) -> Result<()> {
         let st = if redo { self.sky_redo.pop() } else { self.sky_undo.pop() };
         let Some(st) = st else { return Ok(()) };
-        let now = self.sky_state().ok_or("하늘 지도가 없습니다")?;
+        let now = self.sky_state().ok_or(vn::lang::tr("하늘 지도가 없습니다", "No sky mask"))?;
         if redo {
             self.sky_undo.push(now)
         } else {

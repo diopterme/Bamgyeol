@@ -62,7 +62,9 @@ namespace {
 std::vector<float> weightBlurTaps() {
   std::vector<float> gk;
   for (double v : gaussianKernel(ST_WEIGHT_BLUR)) gk.push_back(float(v));
-  if (gk.size() != 2 * BLUR_R + 1) throw std::logic_error("GPU 무게 흐림 반경이 kernels.metal GR 과 다릅니다");
+  if (gk.size() != 2 * BLUR_R + 1)
+    throw std::logic_error(vn::tr("GPU 무게 흐림 반경이 kernels.metal GR 과 다릅니다",
+                                  "GPU weight blur radius differs from kernels.metal GR"));
   return gk;
 }
 

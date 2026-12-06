@@ -17,11 +17,14 @@ const EMIT_EVERY: Duration = Duration::from_millis(400); // 장 소식은 이만
 pub(super) fn end_reason(status: Option<std::process::ExitStatus>) -> String {
     #[cfg(unix)]
     if let Some(sig) = status.and_then(|s| std::os::unix::process::ExitStatusExt::signal(&s)) {
-        return format!("강제로 끝났습니다(신호 {sig}) — 메모리가 모자랐거나 다른 프로그램이 끝냈을 수 있습니다");
+        return vn::t!(
+            "강제로 끝났습니다(신호 {sig}) — 메모리가 모자랐거나 다른 프로그램이 끝냈을 수 있습니다",
+            "Force-stopped (signal {sig}). It may have run out of memory, or another program ended it"
+        );
     }
     match status.and_then(|s| s.code()) {
-        Some(c) => format!("실패(종료 코드 {c})"),
-        None => "실패(종료 상태를 모름)".into(),
+        Some(c) => vn::t!("실패(종료 코드 {c})", "Failed (exit code {c})"),
+        None => vn::lang::tr("실패(종료 상태를 모름)", "Failed (exit status unknown)").into(),
     }
 }
 
@@ -53,7 +56,7 @@ impl Jobs {
                 loop {
                     if let Some(i) = q.jobs.iter().position(|j| j.state == "wait") {
                         q.jobs[i].state = "run".into();
-                        q.jobs[i].message = "시작하는 중…".into();
+                        q.jobs[i].message = vn::lang::tr("시작하는 중…", "Starting…").into();
                         break q.jobs[i].clone();
                     }
                     q = self.wake.wait(q).unwrap_or_else(PoisonError::into_inner);
@@ -71,7 +74,11 @@ impl Jobs {
                     msg = if vn::disk::is_full_text(&e) {
                         vn::disk::full_msg(at.as_deref().unwrap_or(&job.out), None)
                     } else {
-                        format!("결과 옮기기 실패(작업 폴더 {}에 남음): {e}", job.out)
+                        vn::t!(
+                            "결과 옮기기 실패(작업 폴더 {}에 남음): {e}",
+                            "Couldn't move the result (left in job folder {}): {e}",
+                            job.out
+                        )
                     };
                     state = "failed".into();
                 }
@@ -92,14 +99,23 @@ impl Jobs {
 
     fn run_one(&self, job: &Job, changed: &impl Fn(Vec<Job>)) -> (String, String) {
         if let Err(e) = std::fs::create_dir_all(&job.out) {
-            return ("failed".into(), format!("저장할 곳을 만들 수 없습니다: {e}"));
+            return ("failed".into(), vn::t!("저장할 곳을 만들 수 없습니다: {e}", "Couldn't create the destination: {e}"));
         }
         self.reuse_analysis(job);
         let log = PathBuf::from(&job.out).join("app_render.log");
         let err_out = std::fs::File::create(&log).map(Stdio::from).unwrap_or(Stdio::null());
         let mut child = match self.command(job).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(err_out).spawn() {
             Ok(c) => c,
-            Err(e) => return ("failed".into(), format!("vn-render 를 띄울 수 없습니다({}): {e}", renderer_exe().display())),
+            Err(e) => {
+                return (
+                    "failed".into(),
+                    vn::t!(
+                        "vn-render 를 띄울 수 없습니다({}): {e}",
+                        "Couldn't start vn-render ({}): {e}",
+                        renderer_exe().display()
+                    ),
+                )
+            }
         };
         self.attach_stdin(job.id, child.stdin.take());
         let end = self.follow(job, child.stdout.take(), changed);
@@ -212,9 +228,9 @@ fn apply_event(j: &mut Job, kind: &str, ev: &Value, end: &mut Ended) {
 
 fn stage_text(stage: Option<&str>) -> &'static str {
     match stage {
-        Some("analyze") => "훑는 중(깜빡임·하늘)…",
-        Some("concat") => "조각 이어 붙이는 중…",
-        Some("trails") => "별 궤적 쌓는 중…",
+        Some("analyze") => vn::lang::tr("훑는 중(깜빡임·하늘)…", "Scanning (flicker, sky)…"),
+        Some("concat") => vn::lang::tr("조각 이어 붙이는 중…", "Joining chunks…"),
+        Some("trails") => vn::lang::tr("별 궤적 쌓는 중…", "Building star trails…"),
         _ => "",
     }
 }
@@ -222,10 +238,13 @@ fn stage_text(stage: Option<&str>) -> &'static str {
 fn scan_text(ev: &Value) -> String {
     let (done, total) = (ev["done"].as_u64().unwrap_or(0), ev["total"].as_u64().unwrap_or(0));
     if done >= total {
-        return "훑기 끝 — 깜빡임·하늘 계산 중…".into();
+        return vn::lang::tr("훑기 끝 — 깜빡임·하늘 계산 중…", "Scan done. Computing flicker and sky…").into();
     }
     let left = (ev["eta_sec"].as_f64().unwrap_or(0.0) / 60.0).round().max(1.0);
-    format!("훑는 중(깜빡임·하늘) {done}/{total}장 · 남은 약 {left}분")
+    vn::t!(
+        "훑는 중(깜빡임·하늘) {done}/{total}장 · 남은 약 {left}분",
+        "Scanning (flicker, sky) {done}/{total} frames · about {left} min left"
+    )
 }
 
 fn apply_done(j: &mut Job, ev: &Value) {

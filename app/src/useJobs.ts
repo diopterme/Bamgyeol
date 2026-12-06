@@ -5,6 +5,7 @@ import { defaultDest, nameTail } from "./dest";
 import type { Defaults } from "./knobdefs";
 import { defOf, fit, jobFields, outLabel, type Out } from "./outdef";
 import type { Prefs } from "./prefs";
+import { t } from "./i18n";
 
 export type AddJob = (S: Settings, extra?: Partial<Job>, out?: Out) => Promise<number | null>;
 
@@ -73,7 +74,7 @@ export function useJobs(info: Info | null, prefs: Prefs, noise: Noise, D: Defaul
       if (noise.mode === "manual") {
         try {
           job.noise = await invoke<string>("noise_write", { data: noise.data, meta: { source: info.path, from: noise.from }, path: null });
-          job.summary += " · 노이즈 손으로 잰 값";
+          job.summary += t(" · 노이즈 손으로 잰 값", " · hand-measured noise");
         } catch (e) {
           toast(String(e));
           return null;
@@ -85,11 +86,15 @@ export function useJobs(info: Info | null, prefs: Prefs, noise: Noise, D: Defaul
           videoOnly: job.video_only,
           tail: o ? nameTail(S, D, o, info) : "",
         });
-      if (job.trails && job.kind !== "speed") job.summary += job.trails === "all" ? " · 별 궤적(전부)" : ` · 별 궤적(최근 ${job.trails}장)`;
+      if (job.trails && job.kind !== "speed")
+        job.summary +=
+          job.trails === "all"
+            ? t(" · 별 궤적(전부)", " · star trails (all)")
+            : t(` · 별 궤적(최근 ${job.trails}장)`, ` · star trails (last ${job.trails} frames)`);
       if (job.kind === "speed") job.trails = null; // 속도 재기는 궤적 없이
       try {
         const id = await invoke<number>("job_add", { job });
-        if (!extra.kind) toast("작업 줄에 넣었어요. 저장·작업 탭에서 볼 수 있어요");
+        if (!extra.kind) toast(t("작업 줄에 넣었어요. 저장·작업 탭에서 볼 수 있어요", "Added to the queue. You can see it in the Save · Jobs tab."));
         return id;
       } catch (e) {
         toast(String(e));

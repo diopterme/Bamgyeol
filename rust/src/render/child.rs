@@ -7,6 +7,7 @@ use std::sync::mpsc::{channel, Sender};
 use serde_json::json;
 
 use crate::engine::{self, Result, Settings};
+use crate::lang::tr;
 use crate::media::{self, MediaInfo};
 use crate::progress::{self, say};
 
@@ -17,7 +18,7 @@ use super::plan::chunk_on_gpu;
 
 /// 이 실행 파일로 분석·조각 단계 띄우기: 원본 정보·GPU 켬/끔은 늘 넘김
 pub(super) fn step_cmd(step: &str, path: &str, info: &MediaInfo, out: &str, on_gpu: bool) -> Result<Command> {
-    let exe = io(std::env::current_exe(), "실행 파일 위치")?;
+    let exe = io(std::env::current_exe(), tr("실행 파일 위치", "Executable location"))?;
     let mut c = crate::command(exe);
     c.args([step, path, out, "--info", &media::info_arg(path, info), "--gpu", if on_gpu { "1" } else { "0" }]);
     Ok(c)
@@ -25,8 +26,8 @@ pub(super) fn step_cmd(step: &str, path: &str, info: &MediaInfo, out: &str, on_g
 
 /// 조각·분석 프로세스 띄우기: 입력은 본 프로세스가 쥐고 있음(닫히면 그쪽이 스스로 끝남 = 멈춤·본 프로세스 죽음 대비)
 pub(super) fn spawn_watched(mut c: Command) -> Result<(Child, ChildStdin)> {
-    let mut child = io(c.arg("--watch-stdin").stdin(Stdio::piped()).spawn(), "실행")?;
-    let keep = child.stdin.take().ok_or("입력 연결 실패")?;
+    let mut child = io(c.arg("--watch-stdin").stdin(Stdio::piped()).spawn(), tr("실행", "Launch"))?;
+    let keep = child.stdin.take().ok_or(tr("입력 연결 실패", "Could not connect input"))?;
     Ok((child, keep))
 }
 
@@ -35,7 +36,7 @@ pub(super) fn relay(out: ChildStdout, mut log: File, tx: Sender<serde_json::Valu
     for line in BufReader::new(out).lines() {
         let Ok(line) = line else { break };
         if let Err(e) = writeln!(log, "{line}") {
-            eprintln!("조각 기록 쓰기 실패: {e}");
+            eprintln!("{}", crate::t!("조각 기록 쓰기 실패: {e}", "Could not write chunk log: {e}"));
         }
         if line.starts_with('{') {
             if let Ok(v) = serde_json::from_str(&line) {
@@ -62,24 +63,31 @@ pub(super) fn analyze_step(path: &str, info: &MediaInfo, out: &str, s: &Settings
     let mut pass = None;
     if progress::json() {
         // 기계용 출력에 사람용 글이 섞이지 않게: 글은 기록 파일로, 기계용 줄(훑은 장 수)은 화면으로
-        let f = io(File::create(&log), "분석 기록 파일")?;
-        c.arg("--progress-lines").stdout(Stdio::piped()).stderr(Stdio::from(io(f.try_clone(), "분석 기록 파일")?));
+        let f = io(File::create(&log), tr("분석 기록 파일", "Analysis log file"))?;
+        c.arg("--progress-lines")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::from(io(f.try_clone(), tr("분석 기록 파일", "Analysis log file"))?));
         pass = Some(f);
     }
     // 따로 프로세스로: 끝나면 메모리를 운영체제에 다 돌려줌
     let (mut child, keep) = spawn_watched(c)?;
     if let Some(f) = pass {
-        let (cout, (tx, rx)) = (child.stdout.take().ok_or("분석 출력 연결 실패")?, channel());
+        let (cout, (tx, rx)) =
+            (child.stdout.take().ok_or(tr("분석 출력 연결 실패", "Could not connect analysis output"))?, channel());
         let relayed = std::thread::spawn(move || relay(cout, f, tx));
         for ev in rx {
             say("", ev);
         }
         let _ = relayed.join();
     }
-    let st = io(child.wait(), "분석 실행")?;
+    let st = io(child.wait(), tr("분석 실행", "Running analysis"))?;
     drop(keep);
     if !st.success() {
-        return Err(if progress::json() { failed("분석 실패", &log, &st) } else { "분석 실패".into() });
+        return Err(if progress::json() {
+            failed(tr("분석 실패", "Analysis failed"), &log, &st)
+        } else {
+            tr("분석 실패", "Analysis failed").into()
+        });
     }
     Ok(())
 }
@@ -105,12 +113,16 @@ pub(super) fn failed(what: &str, log: &str, st: &ExitStatus) -> String {
     let lines: Vec<&str> = text.lines().collect();
     let Some(at) = lines.iter().rposition(|l| l.trim_start().starts_with("오류:")) else {
         // 글을 남기지 못하고 끝남(강제 종료·충돌): 끝난 상태라도
-        let hint = if killed(st) { " — 메모리가 모자라 운영체제가 끝냈을 수 있습니다" } else { "" };
-        return format!("{what}: 비정상 종료({st}){hint} (기록 {log})");
+        let hint = if killed(st) {
+            tr(" — 메모리가 모자라 운영체제가 끝냈을 수 있습니다", " (the system may have ended it for lack of memory)")
+        } else {
+            ""
+        };
+        return crate::t!("{what}: 비정상 종료({st}){hint} (기록 {log})", "{what}: ended abnormally ({st}){hint} (log {log})");
     };
     let why: Vec<&str> = lines[at..].iter().map(|l| l.trim()).filter(|l| !l.is_empty() && !l.starts_with('{')).collect();
     let why = why.join(" / ");
-    format!("{what}: {} (기록 {log})", why.trim_start_matches("오류:").trim())
+    crate::t!("{what}: {} (기록 {log})", "{what}: {} (log {log})", why.trim_start_matches("오류:").trim())
 }
 
 /// 조각이 메모리가 모자라 실패했나

@@ -2,6 +2,7 @@
 pub mod again;
 pub mod disk;
 pub mod engine;
+pub mod lang;
 pub mod media;
 pub mod npy;
 pub mod photo;
@@ -23,7 +24,7 @@ pub fn command(program: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
     c
 }
 
-/// 오류는 사용자에게 보일 한국어 문장 그대로(프로세스끼리도 글로 주고받음)
+/// 오류는 사용자에게 보일 문장 그대로(언어는 lang)(프로세스끼리도 글로 주고받음)
 pub type Result<T> = std::result::Result<T, String>;
 
 /// 입출력 오류에 무엇을 하다 났는지 붙임(원문 os error 번호는 남김 — disk::is_full_text 가 찾음)

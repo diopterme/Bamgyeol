@@ -12,6 +12,7 @@
 #include "even.h"
 #include "filters.h"
 #include "gpu/gpu.h"
+#include "lang.h"
 #include "noise_profile.h"
 #include "parallel.h"
 #include "prof.h"
@@ -62,8 +63,9 @@ struct MoveShare {
 static Plane spreadHalf(const Frames& frames, const Plane& sigmaY) {
   int n = int(frames.size());
   if (n > ST_SPREAD_MAX)
-    throw std::invalid_argument("강하게 움직임 몫: 겹칠 장 " + std::to_string(n) + "장이 최대 " +
-                                std::to_string(ST_SPREAD_MAX) + "장을 넘습니다");
+    throw std::invalid_argument(vn::tr("강하게 움직임 몫: 겹칠 장 ", "Strong blend motion share: ") +
+                                std::to_string(n) + vn::tr("장이 최대 ", " frames to stack exceed the maximum of ") +
+                                std::to_string(ST_SPREAD_MAX) + vn::tr("장을 넘습니다", ""));
   std::vector<Plane> c(frames.size());
   for (int f = 0; f < n; ++f) c[f] = uniform(halfMean((*frames[f])[0]), ST_MOVE_BOX);
   Plane sp = halfMean(sigmaY);

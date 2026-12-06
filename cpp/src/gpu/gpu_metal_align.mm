@@ -10,7 +10,7 @@ Image alignRows(const Image& img, int fullH, int srcOff, const SkyModel& t, cons
                 const std::pair<double, double>* ground, int r0, int r1, const PlaneD* refCells, int cell,
                 const Plane* sharp, bool lumaOnly) {
   VN_PROF("gpu.alignRows");
-  if (t.kind == SkyModel::None) throw std::logic_error("GPU 옮기기: 변환 없음");
+  if (t.kind == SkyModel::None) throw std::logic_error(vn::tr("GPU 옮기기: 변환 없음", "GPU warp: no transform"));
   int w = img[0].w, rows = r1 - r0;
   auto pr = host::warpParams<WarpParams>(w, fullH, srcOff, img[0].h, r0, rows, mask.w, t, ground, sharp, lumaOnly);
   const int nc = pr.nc;
@@ -31,7 +31,9 @@ Image alignRows(const Image& img, int fullH, int srcOff, const SkyModel& t, cons
     for (int c = 0; c < nc; ++c) writeBack(ob[c]);
   }
   if (refCells && refCells->size()) { // 메모리를 같이 써서 CPU 에서 맞춰도 옮기는 일이 없음
-    if (r0 != 0 || rows != fullH) throw std::logic_error("GPU 옮기기: 밝기 칸 맞추기는 통째만");
+    if (r0 != 0 || rows != fullH)
+      throw std::logic_error(vn::tr("GPU 옮기기: 밝기 칸 맞추기는 통째만",
+                                    "GPU warp: brightness cell matching only works on whole frames"));
     matchLight(*refCells, out, cell);
   }
   return out;
@@ -157,7 +159,9 @@ bool flowWarpRows(const Image& img, int fullH, int srcOff, const BlockFlow& f, i
     for (auto& b : ob) writeBack(b);
   }
   if (refCells && refCells->size()) { // 메모리를 같이 써서 CPU 에서 맞춰도 옮기는 일이 없음
-    if (r0 != 0 || rows != fullH) throw std::logic_error("GPU 조각마다 옮기기: 밝기 칸 맞추기는 통째만");
+    if (r0 != 0 || rows != fullH)
+      throw std::logic_error(vn::tr("GPU 조각마다 옮기기: 밝기 칸 맞추기는 통째만",
+                                    "GPU per-block warp: brightness cell matching only works on whole frames"));
     matchLight(*refCells, out, cell);
   }
   return true;

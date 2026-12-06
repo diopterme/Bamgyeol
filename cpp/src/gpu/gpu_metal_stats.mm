@@ -55,7 +55,8 @@ std::vector<float> rankSelect(const std::vector<const Plane*>& planes, const Sam
                               const std::vector<uint8_t>& bins, const std::vector<std::pair<int, size_t>>& queries,
                               int tf, const std::vector<float>& centers) {
   VN_PROF("gpu.rankSelect");
-  if (planes.empty() || planes.size() > 16) throw std::logic_error("GPU 순위 고르기: 평면 1~16장");
+  if (planes.empty() || planes.size() > 16)
+    throw std::logic_error(vn::tr("GPU 순위 고르기: 평면 1~16장", "GPU rank select: 1 to 16 planes"));
   size_t nq = queries.size();
   std::vector<float> out(nq);
   if (nq == 0) return out;

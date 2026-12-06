@@ -10,7 +10,7 @@ use crate::{App, Ctx, Res};
 /// 하늘 지도(줄인 것): 앞 8바이트 = 높이·폭, 뒤 = 0~255
 pub fn sky_overlay(st: &Ctx, w: usize) -> Res<Vec<u8>> {
     with_session(st, |s| {
-        let (v, oh, ow) = s.sky_small(w).ok_or("하늘 지도가 없습니다")?;
+        let (v, oh, ow) = s.sky_small(w).ok_or(vn::lang::tr("하늘 지도가 없습니다", "No sky mask"))?;
         Ok(framed(&[oh, ow], &v))
     })
 }
@@ -41,7 +41,7 @@ pub fn sky_find(st: &Ctx, t: Option<usize>) -> Res<Value> {
     };
     with_session(st, |s| {
         if s.path != path {
-            Err("그새 다른 원본을 열었습니다".into())
+            Err(vn::lang::tr("그새 다른 원본을 열었습니다", "Another source was opened in the meantime").into())
         } else {
             s.set_sky(sky, t.is_some())?;
             Ok(s.sky_hist())
@@ -51,19 +51,21 @@ pub fn sky_find(st: &Ctx, t: Option<usize>) -> Res<Value> {
 
 /// 하늘 움직임 재기(설정 sky_hold): 장 t 와 앞뒤 3장을 원래 크기로 풀어 잼. 9.5K 사진 7장 몇 초 — 세션을 잡지 않고 잼
 pub fn sky_motion(st: &Ctx, t: usize) -> Res<Value> {
-    let (path, n, sky) = with_session(st, |s| Ok((s.path.clone(), s.n, s.sky_full().ok_or("하늘 지도가 없습니다")?)))?;
+    let (path, n, sky) = with_session(st, |s| {
+        Ok((s.path.clone(), s.n, s.sky_full().ok_or(vn::lang::tr("하늘 지도가 없습니다", "No sky mask"))?))
+    })?;
     let src = Source::open(&path)?;
     let t = t.min(n - 1);
     let (lo, hi) = (t.saturating_sub(3), (t + 4).min(n));
     let frames: Vec<engine::Image> = src
         .images(lo, hi - lo, &|_| true)?
         .into_iter()
-        .map(|f| f.ok_or_else(|| "장을 못 읽었습니다".to_string()))
+        .map(|f| f.ok_or_else(|| vn::lang::tr("장을 못 읽었습니다", "Couldn't read the frame").to_string()))
         .collect::<Result<_, _>>()?;
     let got = engine::measure_sky(&frames, t - lo, &sky)?;
     with_session(st, |s| {
         if s.path != path {
-            return Err("그새 다른 원본을 열었습니다".into());
+            return Err(vn::lang::tr("그새 다른 원본을 열었습니다", "Another source was opened in the meantime").into());
         }
         let ok = got.is_some();
         if ok {

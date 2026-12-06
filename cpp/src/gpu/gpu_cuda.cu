@@ -85,7 +85,7 @@ void check(cudaError_t e, const char* what) {
 DBuf upload(const void* h, size_t bytes) {
   countPcie(true, bytes);
   DBuf d(bytes);
-  check(cudaMemcpyAsync(d.p, h, bytes, cudaMemcpyHostToDevice, stream()), "올리기");
+  check(cudaMemcpyAsync(d.p, h, bytes, cudaMemcpyHostToDevice, stream()), vn::tr("올리기", "upload"));
   return d;
 }
 
@@ -110,7 +110,9 @@ DBuf upPlane(const Plane& p) {
   size_t bytes = p.size() * sizeof(float);
   if (bytes >= pool::POOL_MIN)
     if (auto s = findCopy(keyOf(p), bytes)) return DBuf::borrow(s);
-  if (p.onDeviceOnly()) throw std::logic_error("GPU 에만 있던 평면의 GPU 사본이 없습니다");
+  if (p.onDeviceOnly())
+    throw std::logic_error(
+        vn::tr("GPU 에만 있던 평면의 GPU 사본이 없습니다", "GPU copy of a GPU-only plane is missing"));
   return upload(p.v.data(), bytes);
 }
 
@@ -124,12 +126,12 @@ void recordOut(const Plane& host, DBuf& d) {
 }
 
 DBuf upVec(const std::vector<float>& v) {
-  if (v.empty()) throw std::logic_error("GPU 상수 배열이 비었습니다");
+  if (v.empty()) throw std::logic_error(vn::tr("GPU 상수 배열이 비었습니다", "GPU constant array is empty"));
   return upload(v.data(), v.size() * sizeof(float));
 }
 void downTo(void* h, const DBuf& d, size_t bytes) {
   countPcie(false, bytes);
-  check(cudaMemcpyAsync(h, d.p, bytes, cudaMemcpyDeviceToHost, stream()), "내리기");
+  check(cudaMemcpyAsync(h, d.p, bytes, cudaMemcpyDeviceToHost, stream()), vn::tr("내리기", "download"));
 }
 void finish(const char* what) {
   check(cudaGetLastError(), what);
@@ -224,7 +226,9 @@ void keep(const Plane& p) {
   {
     std::lock_guard<std::mutex> g(gResMu);
     if (gKept.count(h)) return;
-    if (p.onDeviceOnly()) throw std::logic_error("GPU 에만 있던 평면의 GPU 사본이 없습니다");
+    if (p.onDeviceOnly())
+      throw std::logic_error(
+          vn::tr("GPU 에만 있던 평면의 GPU 사본이 없습니다", "GPU copy of a GPU-only plane is missing"));
     auto r = gRecent.find(h); // 바로 앞 GPU 함수 결과면 그 GPU 버퍼를 그대로
     if (r != gRecent.end() && r->second.owner == std::this_thread::get_id() && r->second.buf->bytes >= bytes) {
       gKept[h] = r->second.buf;
@@ -271,7 +275,8 @@ void toHost(const Plane& p) {
   // 만든 GPU 함수는 끝에서 자기 스트림을 기다렸으므로 값은 다 나와 있음.
   auto& m = const_cast<Plane&>(p);
   decltype(m.v) host(p.size());
-  check(cudaMemcpyAsync(host.data(), b->p, p.size() * sizeof(float), cudaMemcpyDeviceToHost, stream()), "내리기");
+  check(cudaMemcpyAsync(host.data(), b->p, p.size() * sizeof(float), cudaMemcpyDeviceToHost, stream()),
+        vn::tr("내리기", "download"));
   finish("toHost");
   m.v = std::move(host);
 }

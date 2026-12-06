@@ -2,6 +2,7 @@
 use std::collections::BTreeSet;
 
 use crate::engine::{self, Image, Result};
+use crate::lang::tr;
 use crate::media::MediaInfo;
 use crate::source::Source;
 
@@ -75,12 +76,12 @@ pub fn auto_sky_map_until(src: &Source, start: usize, t: usize, stop: &dyn Fn() 
             maps.push(m);
         }
         if same_share(&maps[pick].0, &maps[k].0) >= SKY_AGREE {
-            println!("analyze: 하늘 지도 {} 지점", ["3/4", "1/4", "1/2"][pick]);
+            println!("{}", crate::t!("analyze: 하늘 지도 {} 지점", "analyze: sky mask at {}", ["3/4", "1/4", "1/2"][pick]));
             return Ok(maps.swap_remove(pick));
         }
     }
     // 가운데값 ≥ 0.5 = 둘 이상이 하늘(다수결), 경계는 그 지도의 부드러운 값 그대로
-    println!("analyze: 하늘 지도 세 지점 다수결");
+    println!("{}", tr("analyze: 하늘 지도 세 지점 다수결", "analyze: sky mask by majority of three points"));
     let follow = maps[pick].1;
     let v = (0..maps[0].0.len())
         .map(|i| {
@@ -116,13 +117,16 @@ fn sky_frames(src: &Source, lo: i64, mid: i64, extra: &[i64], stop: &dyn Fn() ->
     let n = sky_count(src.info());
     let keep: BTreeSet<i64> =
         [mid].into_iter().chain([-MASK_REACH, MASK_REACH].iter().chain(extra).map(|d| (mid + d).clamp(0, n - 1))).collect();
-    let lo = usize::try_from(lo).map_err(|_| "하늘 지도를 만들 장이 모자랍니다")?;
+    let lo =
+        usize::try_from(lo).map_err(|_| tr("하늘 지도를 만들 장이 모자랍니다", "Not enough frames to build the sky mask"))?;
     src.images(lo, n as usize, &|j| !stop() && keep.contains(&(j as i64)))
 }
 
 /// 가운데 장과 바로 앞·뒤 장 둘 다에서 땅 밀림이 보이면 = 카메라가 움직이는 영상
 fn camera_moves(frames: &[Option<Image>], mid: usize) -> Result<bool> {
-    let get = |j: usize| frames.get(j).and_then(|f| f.as_ref()).ok_or("하늘 지도용 장이 모자랍니다");
+    let get = |j: usize| {
+        frames.get(j).and_then(|f| f.as_ref()).ok_or(tr("하늘 지도용 장이 모자랍니다", "Not enough frames for the sky mask"))
+    };
     if mid == 0 || mid + 1 >= frames.len() {
         return Ok(false); // 앞뒤 장이 없으면 모름 = 안 움직이는 것으로
     }

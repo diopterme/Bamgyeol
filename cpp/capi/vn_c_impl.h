@@ -5,6 +5,7 @@
 #include <string>
 
 #include "gpu/gpu.h"
+#include "lang.h"
 #include "preview.h"
 #include "vn_c.h"
 #include "render.h"
@@ -45,7 +46,7 @@ int guard(F f) {
     lastError = e.what();
     lastCode = VN_ERR_FAILED;
   } catch (...) {
-    lastError = "알 수 없는 오류";
+    lastError = vn::tr("알 수 없는 오류", "Unknown error");
     lastCode = VN_ERR_FAILED;
   }
   return lastCode;
@@ -59,7 +60,7 @@ T* guardNew(F f) {
 }
 
 inline void need(const void* p, const char* what) {
-  if (!p) throw std::invalid_argument(std::string(what) + " 이(가) 비었습니다");
+  if (!p) throw std::invalid_argument(std::string(what) + vn::tr(" 이(가) 비었습니다", " is empty"));
 }
 
 } // namespace vn::capi

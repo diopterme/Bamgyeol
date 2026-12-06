@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
 use crate::engine::{self, Image, Result};
+use crate::lang::tr;
 use crate::media::MediaInfo;
 
 use super::{ext_of, run, FPS, PHOTO_EXT, RAW_EXT, SMALL_WIDTH, TOOL_ERROR_CHARS};
@@ -17,7 +18,7 @@ fn planned_photos(folder: &str) -> Option<Vec<PathBuf>> {
 /// 사진만 이름 순. RAW 와 다른 사진이 섞여 있으면 RAW 만(라이트룸 폴더의 미리보기 JPG 등).
 pub fn list_photos(folder: &str) -> Result<Vec<PathBuf>> {
     let mut names: Vec<String> = std::fs::read_dir(folder)
-        .map_err(|e| format!("{folder} 를 못 읽음: {e}"))?
+        .map_err(|e| crate::t!("{folder} 를 못 읽음: {e}", "Could not read {folder}: {e}"))?
         .filter_map(|e| e.ok().map(|e| e.file_name().to_string_lossy().into_owned()))
         .filter(|n| !n.starts_with('.'))
         .collect();
@@ -32,7 +33,11 @@ pub fn list_photos(folder: &str) -> Result<Vec<PathBuf>> {
     kinds.sort();
     kinds.dedup();
     if kinds.len() > 1 {
-        return Err(format!("한 폴더에 사진 형식이 섞여 있습니다({}): 한 가지만 두세요", kinds.join(", ")));
+        return Err(crate::t!(
+            "한 폴더에 사진 형식이 섞여 있습니다({}): 한 가지만 두세요",
+            "The folder has mixed photo formats ({}): keep only one",
+            kinds.join(", ")
+        ));
     }
     Ok(photos.iter().map(|n| Path::new(folder).join(n)).collect())
 }
@@ -49,7 +54,7 @@ pub struct Rgb {
 
 /// PFM 을 흘려 읽음: 머리 세 줄 뒤 줄 단위로 바로 실수로(9K 한 장 = 560MB 를 통째로 받아 두지 않게)
 fn read_pfm(r: &mut impl Read) -> Result<(Vec<f32>, usize, usize)> {
-    let bad = || "PFM 이 아니거나 색 3개가 아님".to_string();
+    let bad = || tr("PFM 이 아니거나 색 3개가 아님", "Not a PFM or not 3 colors").to_string();
     let mut head = Vec::new();
     let mut byte = [0u8];
     while head.iter().filter(|&&b| b == b'\n').count() < 3 {
@@ -122,7 +127,7 @@ fn jxl_info(path: &Path) -> Result<JxlInfo> {
         "sdr"
     };
     let bits = number_before(&text, "-bit").unwrap_or(8.0) as u32;
-    let size = first_size(&text).ok_or("jxlinfo 에서 크기를 못 찾음")?;
+    let size = first_size(&text).ok_or(tr("jxlinfo 에서 크기를 못 찾음", "Could not find the size in jxlinfo output"))?;
     let peak = text.split("Intensity target: ").nth(1).and_then(leading_number);
     Ok(JxlInfo { primaries: prim.into(), transfer: transfer.into(), bits, size, peak })
 }
@@ -160,7 +165,8 @@ fn icc_guess(path: &Path) -> Result<(String, String)> {
             .arg(path),
         "exiftool",
     )?;
-    let v: serde_json::Value = serde_json::from_slice(&out).map_err(|e| format!("exiftool 결과를 못 읽음: {e}"))?;
+    let v: serde_json::Value = serde_json::from_slice(&out)
+        .map_err(|e| crate::t!("exiftool 결과를 못 읽음: {e}", "Could not read exiftool output: {e}"))?;
     let tags = &v[0];
     let text = ["ProfileDescription", "ColorPrimaries", "TransferCharacteristics"]
         .iter()
@@ -190,7 +196,7 @@ fn icc_guess(path: &Path) -> Result<(String, String)> {
 }
 
 fn png_cicp(path: &Path) -> Result<Option<(String, String)>> {
-    let data = std::fs::read(path).map_err(|e| format!("{} 를 못 읽음: {e}", path.display()))?;
+    let data = std::fs::read(path).map_err(|e| crate::t!("{} 를 못 읽음: {e}", "Could not read {}: {e}", path.display()))?;
     let mut pos = 8;
     while pos + 8 <= data.len() {
         let len = u32::from_be_bytes(data[pos..pos + 4].try_into().unwrap()) as usize;
@@ -230,36 +236,60 @@ fn to_float(px: impl Iterator<Item = u16>, ch: usize, bits: u32, n: usize) -> Ve
 
 pub(super) fn read_tiff(path: &Path) -> Result<(Vec<f32>, usize, usize, u32)> {
     use tiff::decoder::{Decoder, DecodingResult};
-    let bad = |e: tiff::TiffError| format!("TIFF 를 못 읽음({}): {e}", path.display());
-    let f = std::fs::File::open(path).map_err(|e| format!("{} 를 못 엶: {e}", path.display()))?;
+    let bad = |e: tiff::TiffError| crate::t!("TIFF 를 못 읽음({}): {e}", "Could not read TIFF ({}): {e}", path.display());
+    let f = std::fs::File::open(path).map_err(|e| crate::t!("{} 를 못 엶: {e}", "Could not open {}: {e}", path.display()))?;
     let mut d = Decoder::new(std::io::BufReader::new(f)).map_err(bad)?.with_limits(tiff::decoder::Limits::unlimited());
     let (w, h) = d.dimensions().map_err(bad)?;
     let (w, h) = (w as usize, h as usize);
     let ch = match d.colortype().map_err(bad)? {
         tiff::ColorType::RGB(_) => 3,
         tiff::ColorType::RGBA(_) => 4,
-        other => return Err(format!("RGB TIFF 만 됩니다({}: {other:?})", path.display())),
+        other => {
+            return Err(crate::t!(
+                "RGB TIFF 만 됩니다({}: {other:?})",
+                "Only RGB TIFF is supported ({}: {other:?})",
+                path.display()
+            ))
+        }
     };
     Ok(match d.read_image().map_err(bad)? {
         DecodingResult::U16(v) => (to_float(v.into_iter(), ch, 16, w * h), h, w, 16),
         DecodingResult::U8(v) => (to_float(v.into_iter().map(u16::from), ch, 8, w * h), h, w, 8),
-        _ => return Err(format!("8·16비트 정수 TIFF 만 됩니다: {}", path.display())),
+        _ => {
+            return Err(crate::t!(
+                "8·16비트 정수 TIFF 만 됩니다: {}",
+                "Only 8- or 16-bit integer TIFF is supported: {}",
+                path.display()
+            ))
+        }
     })
 }
 
 fn read_png(path: &Path) -> Result<(Vec<f32>, usize, usize, u32)> {
-    let bad = |e: png::DecodingError| format!("사진을 열 수 없습니다(파일이 망가졌거나 형식이 다름): {} ({e})", path.display());
-    let f = std::fs::File::open(path).map_err(|e| format!("{} 를 못 엶: {e}", path.display()))?;
+    let bad = |e: png::DecodingError| {
+        crate::t!(
+            "사진을 열 수 없습니다(파일이 망가졌거나 형식이 다름): {} ({e})",
+            "Could not open photo (file is damaged or in another format): {} ({e})",
+            path.display()
+        )
+    };
+    let f = std::fs::File::open(path).map_err(|e| crate::t!("{} 를 못 엶: {e}", "Could not open {}: {e}", path.display()))?;
     let mut dec = png::Decoder::new(std::io::BufReader::new(f));
     dec.set_transformations(png::Transformations::EXPAND);
     let mut r = dec.read_info().map_err(bad)?;
-    let mut buf = vec![0; r.output_buffer_size().ok_or("PNG 가 너무 큽니다")?];
+    let mut buf = vec![0; r.output_buffer_size().ok_or(tr("PNG 가 너무 큽니다", "PNG is too large"))?];
     let info = r.next_frame(&mut buf).map_err(bad)?;
     let (w, h) = (info.width as usize, info.height as usize);
     let ch = match info.color_type {
         png::ColorType::Rgb => 3,
         png::ColorType::Rgba => 4,
-        other => return Err(format!("RGB PNG 만 됩니다({}: {other:?})", path.display())),
+        other => {
+            return Err(crate::t!(
+                "RGB PNG 만 됩니다({}: {other:?})",
+                "Only RGB PNG is supported ({}: {other:?})",
+                path.display()
+            ))
+        }
     };
     let bytes = &buf[..info.buffer_size()];
     Ok(if info.bit_depth == png::BitDepth::Sixteen {
@@ -270,13 +300,18 @@ fn read_png(path: &Path) -> Result<(Vec<f32>, usize, usize, u32)> {
 }
 
 fn read_jpg(path: &Path) -> Result<(Vec<f32>, usize, usize, u32)> {
-    let data = std::fs::read(path).map_err(|e| format!("{} 를 못 읽음: {e}", path.display()))?;
+    let data = std::fs::read(path).map_err(|e| crate::t!("{} 를 못 읽음: {e}", "Could not read {}: {e}", path.display()))?;
     let opts = zune_jpeg::zune_core::options::DecoderOptions::default()
         .jpeg_set_out_colorspace(zune_jpeg::zune_core::colorspace::ColorSpace::RGB);
     let mut d = zune_jpeg::JpegDecoder::new_with_options(zune_jpeg::zune_core::bytestream::ZCursor::new(&data), opts);
-    let px =
-        d.decode().map_err(|e| format!("사진을 열 수 없습니다(파일이 망가졌거나 형식이 다름): {} ({e:?})", path.display()))?;
-    let (w, h) = d.dimensions().ok_or("JPG 크기를 못 읽음")?;
+    let px = d.decode().map_err(|e| {
+        crate::t!(
+            "사진을 열 수 없습니다(파일이 망가졌거나 형식이 다름): {} ({e:?})",
+            "Could not open photo (file is damaged or in another format): {} ({e:?})",
+            path.display()
+        )
+    })?;
+    let (w, h) = d.dimensions().ok_or(tr("JPG 크기를 못 읽음", "Could not read JPG size"))?;
     Ok((to_float(px.into_iter().map(u16::from), 3, 8, w * h), h, w, 8))
 }
 
@@ -309,7 +344,7 @@ fn read_djxl(path: &Path) -> Result<(Vec<f32>, usize, usize)> {
             Err(e) => last = e,
         }
         if i + 1 < TRIES {
-            eprintln!("{last} — 다시 풀기 {}/{}", i + 1, TRIES - 1);
+            eprintln!("{}", crate::t!("{last} — 다시 풀기 {}/{}", "{last}: decoding again {}/{}", i + 1, TRIES - 1));
             std::thread::sleep(std::time::Duration::from_secs(2 << i));
         }
     }
@@ -324,7 +359,7 @@ fn read_djxl_once(path: &Path) -> Result<(Vec<f32>, usize, usize)> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("djxl 를 실행할 수 없습니다: {e}"))?;
+        .map_err(|e| crate::t!("djxl 를 실행할 수 없습니다: {e}", "Could not run djxl: {e}"))?;
     let err_thread = crate::read_stderr(&mut child);
     let got = read_pfm(&mut child.stdout.take().unwrap());
     if got.is_err() {
@@ -333,7 +368,12 @@ fn read_djxl_once(path: &Path) -> Result<(Vec<f32>, usize, usize)> {
     let st = child.wait().map_err(|e| e.to_string())?;
     let err = err_thread.join().unwrap_or_default();
     if !st.success() {
-        return Err(format!("djxl 실패({}): {}", path.display(), crate::tool_error_tail(&err, TOOL_ERROR_CHARS)));
+        return Err(crate::t!(
+            "djxl 실패({}): {}",
+            "djxl failed ({}): {}",
+            path.display(),
+            crate::tool_error_tail(&err, TOOL_ERROR_CHARS)
+        ));
     }
     got
 }
@@ -341,7 +381,7 @@ fn read_djxl_once(path: &Path) -> Result<(Vec<f32>, usize, usize)> {
 /// 화소만(R'G'B' 실수, h, w, 비트) — JXL 비트는 0(색 정보와 함께 jxlinfo 로만 앎)
 fn read_pixels(path: &Path, ext: &str) -> Result<(Vec<f32>, usize, usize, u32)> {
     if !path.is_file() {
-        return Err(format!("사진이 없습니다: {}", path.display()));
+        return Err(crate::t!("사진이 없습니다: {}", "Photo not found: {}", path.display()));
     }
     Ok(match ext {
         "jxl" => {
@@ -352,7 +392,7 @@ fn read_pixels(path: &Path, ext: &str) -> Result<(Vec<f32>, usize, usize, u32)> 
         "tif" | "tiff" => read_tiff(path)?,
         "png" => read_png(path)?,
         "jpg" | "jpeg" => read_jpg(path)?,
-        _ => return Err(format!("지원 안 하는 사진 형식: .{ext}")),
+        _ => return Err(crate::t!("지원 안 하는 사진 형식: .{ext}", "Unsupported photo format: .{ext}")),
     })
 }
 
@@ -412,7 +452,11 @@ impl PhotoSource {
             return Ok(PhotoSource { files, raw, info });
         }
         // 미리 정한 목록(깜빡임 한 번 더 바로바로 고치기)은 다 쓴 장이 지워져 있음 → 남은 첫 장으로 잼
-        let first = files.iter().find(|f| f.is_file()).ok_or_else(|| format!("사진이 없습니다: {folder}"))?.clone();
+        let first = files
+            .iter()
+            .find(|f| f.is_file())
+            .ok_or_else(|| crate::t!("사진이 없습니다: {folder}", "No photos found: {folder}"))?
+            .clone();
         let raw = RAW_EXT.contains(&ext_of(&first).as_str());
         let ext = ext_of(&first);
         let (w, h, primaries, transfer, bits, peak) = if raw {
@@ -460,8 +504,9 @@ impl PhotoSource {
         // 색 정보는 첫 장 것(open)을 씀 → 장마다 jxlinfo·exiftool 을 다시 띄우지 않음
         let (data, h, w, _) = read_pixels(path, &ext_of(path))?;
         if width == 0 && (h, w) != (self.info.height, self.info.width) {
-            return Err(format!(
+            return Err(crate::t!(
                 "사진 크기가 다릅니다({} {}×{}): 한 묶음은 같은 크기여야 합니다",
+                "Photo size differs ({} {}×{}): all photos in a sequence must be the same size",
                 path.file_name().unwrap_or_default().to_string_lossy(),
                 w,
                 h

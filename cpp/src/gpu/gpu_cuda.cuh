@@ -25,6 +25,7 @@
 #include "extras.h"
 #include "filters.h"
 #include "frameout.h"
+#include "lang.h"
 #include "noise_profile.h"
 #include "pool.h"
 #include "prof.h"
@@ -122,7 +123,9 @@ struct DBuf {
   size_t bytes = 0;
   std::shared_ptr<DBuf> shared;
   DBuf() = default;
-  explicit DBuf(size_t b) : bytes(std::max<size_t>(b, 4)) { check(cudaMallocAsync(&p, bytes, stream()), "할당"); }
+  explicit DBuf(size_t b) : bytes(std::max<size_t>(b, 4)) {
+    check(cudaMallocAsync(&p, bytes, stream()), vn::tr("할당", "allocate"));
+  }
   DBuf(DBuf&& o) noexcept : p(o.p), bytes(o.bytes), shared(std::move(o.shared)) { o.p = nullptr; }
   DBuf& operator=(DBuf&& o) noexcept {
     std::swap(p, o.p);

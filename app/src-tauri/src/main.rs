@@ -153,7 +153,7 @@ pub fn dispatch(st: &Ctx, cmd: &str, a: &Value) -> Res<Out> {
         "noise_read" => js(noise::noise_read(arg(a, "path")?)?),
         "transport" => js(open::transport(st)),
         "list_dir" => js(server::list_dir(arg(a, "path")?)?),
-        _ => Err(format!("모르는 명령: {cmd}")),
+        _ => Err(vn::t!("모르는 명령: {cmd}", "Unknown command: {cmd}")),
     }
 }
 
@@ -162,7 +162,7 @@ async fn call(st: State<'_, Ctx>, cmd: String, args: Value) -> Res<Response> {
     let st = st.inner().clone();
     let out = tauri::async_runtime::spawn_blocking(move || dispatch(&st, &cmd, &args))
         .await
-        .map_err(|e| format!("작업 스레드 오류: {e}"))??;
+        .map_err(|e| vn::t!("작업 스레드 오류: {e}", "Worker thread error: {e}"))??;
     Ok(match out {
         Out::Json(v) => Response::new(v.to_string()),
         Out::Bytes(b) => Response::new(b),
@@ -177,9 +177,11 @@ fn hold(data: &Path) -> Res<std::fs::File> {
     let f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&file).map_err(err)?;
     match f.try_lock() {
         Ok(()) => Ok(f),
-        Err(std::fs::TryLockError::WouldBlock) => {
-            Err("밤결이 이미 켜져 있습니다(앱 또는 서버). 그쪽을 끈 뒤 다시 켜세요.".into())
-        }
+        Err(std::fs::TryLockError::WouldBlock) => Err(vn::lang::tr(
+            "밤결이 이미 켜져 있습니다(앱 또는 서버). 그쪽을 끈 뒤 다시 켜세요.",
+            "Bamgyeol is already running (app or server). Quit it, then start again.",
+        )
+        .into()),
         Err(std::fs::TryLockError::Error(e)) => Err(err(e)),
     }
 }
@@ -193,6 +195,7 @@ fn start(data: &Path) -> Res<std::fs::File> {
 }
 
 fn main() {
+    vn::lang::ko(); // 언어를 VN_LANG 에 적어 둠(vn-render·C++ 코어가 같은 언어)
     widen_path();
     let context = tauri::generate_context!();
     if std::env::args().any(|a| a == "--server") {
@@ -210,7 +213,7 @@ fn main() {
                 }
                 Err(e) => {
                     let h = app.handle().clone();
-                    app.dialog().message(e).title("밤결").show(move |_| h.exit(1));
+                    app.dialog().message(e).title(vn::lang::tr("밤결", "Bamgyeol")).show(move |_| h.exit(1));
                     return Ok(());
                 }
             }
