@@ -1,0 +1,158 @@
+{
+  "_": "화면(app/src outdef.ts·knobdefs.ts)이 엔진과 따로 적은 규칙을 같은 표로 대조. 한쪽만 바꾸면 그쪽 검사가 실패함. 검사: rust `cargo test --test ui_rules`(저장 형식) · app `npm run check:rules`(화면) · lab `check_all.py`·`cpp_bridge.py check_all.py`(찾는 거리·네모 크기, 파이썬·C++). 엔진 규칙을 일부러 바꿨으면 화면과 이 표를 같이 고칠 것",
+  "nb_min_box": 64,
+  "reach": [
+    { "s": { "stack": "similar", "window": 7, "chroma_window": 0 }, "reach": 42 },
+    { "s": { "stack": "similar", "window": 7, "chroma_window": 9 }, "reach": 56 },
+    { "s": { "stack": "reject", "window": 7, "chroma_window": 9 }, "reach": 42 },
+    { "s": { "stack": "mean", "window": 3, "chroma_window": 0 }, "reach": 28 },
+    { "s": { "stack": "echo", "window": 7, "chroma_window": 0 }, "reach": 84 },
+    { "s": { "stack": "similar", "window": 15, "chroma_window": 0 }, "reach": 98 }
+  ],
+  "out": [
+    {
+      "name": "사진 JXL HDR 기본",
+      "info": { "kind": "photo", "width": 9504, "height": 6336, "bits": 16, "primaries": "bt2020", "transfer": "pq", "format": "jxl" },
+      "o": { "out": "photos", "vfmt": "prores" },
+      "job": {},
+      "photo": { "target": "jxl", "primaries": "bt2020", "transfer": "pq", "bits": 16 },
+      "video": null
+    },
+    {
+      "name": "사진 HDR → JPG 일반 밝기(아주 넓은 색 → P3)",
+      "info": { "kind": "photo", "width": 9504, "height": 6336, "bits": 16, "primaries": "bt2020", "transfer": "pq", "format": "jxl" },
+      "o": { "out": "photos", "vfmt": "prores", "pfmt": "jpg", "ptone": "sdr" },
+      "job": { "format": "jpg" },
+      "photo": { "target": "jpg", "primaries": "p3", "transfer": "sdr", "bits": 8 },
+      "video": null
+    },
+    {
+      "name": "TIFF 일반 → HEIC",
+      "info": { "kind": "photo", "width": 6000, "height": 4000, "bits": 16, "primaries": "p3", "transfer": "sdr", "format": "tiff" },
+      "o": { "out": "photos", "vfmt": "prores", "pfmt": "heic" },
+      "job": { "format": "heic" },
+      "photo": { "target": "heic", "primaries": "p3", "transfer": "sdr", "bits": 10 },
+      "video": null
+    },
+    {
+      "name": "JPG → AVIF 8비트 고름",
+      "info": { "kind": "photo", "width": 6000, "height": 4000, "bits": 8, "primaries": "bt709", "transfer": "sdr", "format": "jpg" },
+      "o": { "out": "photos", "vfmt": "prores", "pfmt": "avif", "pbits": 8 },
+      "job": { "format": "avif", "photo_bits": 8 },
+      "photo": { "target": "avif", "primaries": "bt709", "transfer": "sdr", "bits": 8 },
+      "video": null
+    },
+    {
+      "name": "RAW 기본(TIFF)",
+      "info": { "kind": "raw", "width": 6000, "height": 4000, "bits": 14, "primaries": "bt709", "transfer": "sdr", "format": "tiff" },
+      "o": { "out": "photos", "vfmt": "prores" },
+      "job": {},
+      "photo": { "target": "tiff", "primaries": "bt709", "transfer": "sdr", "bits": 16 },
+      "video": null
+    },
+    {
+      "name": "사진 색 P3·PQ 직접 고름",
+      "info": { "kind": "photo", "width": 6000, "height": 4000, "bits": 16, "primaries": "bt2020", "transfer": "hlg", "format": "jxl" },
+      "o": { "out": "photos", "vfmt": "prores", "pcol": "p3", "ptone": "pq" },
+      "job": { "photo_color": "p3", "photo_tone": "pq" },
+      "photo": { "target": "jxl", "primaries": "p3", "transfer": "pq", "bits": 16 },
+      "video": null
+    },
+    {
+      "name": "HDR 영상 → 낱장 PNG 8비트 일반 밝기",
+      "info": { "kind": "video", "width": 3840, "height": 2160, "bits": 10, "primaries": "bt2020", "transfer": "pq", "format": "" },
+      "o": { "out": "frames", "vfmt": "prores", "pfmt": "png", "ptone": "sdr", "pbits": 8 },
+      "job": { "format": "png", "photo_tone": "sdr", "photo_bits": 8 },
+      "photo": { "target": "png", "primaries": "bt2020", "transfer": "sdr", "bits": 8 },
+      "video": null
+    },
+    {
+      "name": "HDR 영상 → 낱장 기본 TIFF",
+      "info": { "kind": "video", "width": 3840, "height": 2160, "bits": 10, "primaries": "bt2020", "transfer": "pq", "format": "" },
+      "o": { "out": "frames", "vfmt": "prores", "pfmt": "tiff" },
+      "job": { "format": "tiff" },
+      "photo": { "target": "tiff", "primaries": "bt2020", "transfer": "pq", "bits": 16 },
+      "video": null
+    },
+    {
+      "name": "HDR 영상 ProRes 기본",
+      "info": { "kind": "video", "width": 3840, "height": 2160, "bits": 10, "primaries": "bt2020", "transfer": "pq", "format": "" },
+      "o": { "out": "video", "vfmt": "prores", "pfmt": "tiff" },
+      "job": { "video_profile": "hq" },
+      "photo": null,
+      "video": { "target": "prores", "bits": 10, "primaries": "bt2020", "transfer": "pq", "profile": "hq", "crf": null }
+    },
+    {
+      "name": "HDR 영상 → H.264(일반 색·밝기로)",
+      "info": { "kind": "video", "width": 3840, "height": 2160, "bits": 10, "primaries": "bt2020", "transfer": "pq", "format": "" },
+      "o": { "out": "video", "vfmt": "h264", "pfmt": "tiff" },
+      "job": { "video": "h264", "video_crf": 14 },
+      "photo": null,
+      "video": { "target": "h264", "bits": 8, "primaries": "bt709", "transfer": "sdr", "profile": "high", "crf": 14 }
+    },
+    {
+      "name": "일반 영상 HEVC 8비트",
+      "info": { "kind": "video", "width": 1920, "height": 1080, "bits": 8, "primaries": "bt709", "transfer": "sdr", "format": "" },
+      "o": { "out": "video", "vfmt": "hevc", "vbits": 8, "pfmt": "tiff" },
+      "job": { "video": "hevc", "video_bits": 8, "video_profile": "main", "video_crf": 14 },
+      "photo": null,
+      "video": { "target": "hevc", "bits": 8, "primaries": "bt709", "transfer": "sdr", "profile": "main", "crf": 14 }
+    },
+    {
+      "name": "HDR 영상 HEVC 8비트 고름 → Main 10",
+      "info": { "kind": "video", "width": 3840, "height": 2160, "bits": 10, "primaries": "bt2020", "transfer": "pq", "format": "" },
+      "o": { "out": "video", "vfmt": "hevc", "vbits": 8, "pfmt": "tiff" },
+      "job": { "video": "hevc", "video_bits": 10, "video_profile": "main10", "video_crf": 14 },
+      "photo": null,
+      "video": { "target": "hevc", "bits": 10, "primaries": "bt2020", "transfer": "pq", "profile": "main10", "crf": 14 }
+    },
+    {
+      "name": "일반 영상을 HEVC Main + PQ 로 → Main 10",
+      "info": { "kind": "video", "width": 1920, "height": 1080, "bits": 8, "primaries": "bt709", "transfer": "sdr", "format": "" },
+      "o": { "out": "video", "vfmt": "hevc", "vbits": 8, "pfmt": "tiff", "vtone": "pq" },
+      "job": { "video": "hevc", "video_bits": 10, "video_tone": "pq", "video_profile": "main10", "video_crf": 14 },
+      "photo": null,
+      "video": { "target": "hevc", "bits": 10, "primaries": "bt709", "transfer": "pq", "profile": "main10", "crf": 14 }
+    },
+    {
+      "name": "HEVC 4:2:2 10 + 화질 20",
+      "info": { "kind": "video", "width": 1920, "height": 1080, "bits": 8, "primaries": "bt709", "transfer": "sdr", "format": "" },
+      "o": { "out": "video", "vfmt": "hevc", "pfmt": "tiff", "vprof": "main422-10", "vcrf": 20 },
+      "job": { "video": "hevc", "video_bits": 10, "video_profile": "main422-10", "video_crf": 20 },
+      "photo": null,
+      "video": { "target": "hevc", "bits": 10, "primaries": "bt709", "transfer": "sdr", "profile": "main422-10", "crf": 20 }
+    },
+    {
+      "name": "ProRes 4444",
+      "info": { "kind": "video", "width": 3840, "height": 2160, "bits": 10, "primaries": "bt2020", "transfer": "hlg", "format": "" },
+      "o": { "out": "video", "vfmt": "prores", "pfmt": "tiff", "vprof": "4444" },
+      "job": { "video_profile": "4444" },
+      "photo": null,
+      "video": { "target": "prores", "bits": 10, "primaries": "bt2020", "transfer": "hlg", "profile": "4444", "crf": null }
+    },
+    {
+      "name": "일반 영상 H.264 화질 23",
+      "info": { "kind": "video", "width": 1920, "height": 1080, "bits": 8, "primaries": "bt709", "transfer": "sdr", "format": "" },
+      "o": { "out": "video", "vfmt": "h264", "pfmt": "tiff", "vcrf": 23 },
+      "job": { "video": "h264", "video_crf": 23 },
+      "photo": null,
+      "video": { "target": "h264", "bits": 8, "primaries": "bt709", "transfer": "sdr", "profile": "high", "crf": 23 }
+    },
+    {
+      "name": "사진 묶음 + 영상 HEVC, 영상 색 P3·HLG",
+      "info": { "kind": "photo", "width": 6000, "height": 4000, "bits": 16, "primaries": "bt2020", "transfer": "pq", "format": "jxl" },
+      "o": { "out": "both", "vfmt": "hevc", "vcol": "p3", "vtone": "hlg" },
+      "job": { "video": "hevc", "video_bits": 10, "video_color": "p3", "video_tone": "hlg", "video_profile": "main10", "video_crf": 14 },
+      "photo": { "target": "jxl", "primaries": "bt2020", "transfer": "pq", "bits": 16 },
+      "video": { "target": "hevc", "bits": 10, "primaries": "p3", "transfer": "hlg", "profile": "main10", "crf": 14 }
+    },
+    {
+      "name": "사진 묶음 → 영상만 ProRes",
+      "info": { "kind": "photo", "width": 6000, "height": 4000, "bits": 16, "primaries": "bt2020", "transfer": "pq", "format": "jxl" },
+      "o": { "out": "video", "vfmt": "prores" },
+      "job": { "video": "prores", "video_profile": "hq" },
+      "photo": null,
+      "video": { "target": "prores", "bits": 10, "primaries": "bt2020", "transfer": "pq", "profile": "hq", "crf": null }
+    }
+  ]
+}

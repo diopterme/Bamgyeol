@@ -1,0 +1,11 @@
+{
+  "build": { "beforeBuildCommand": "" },
+  "bundle": {
+    "targets": ["nsis"],
+    "resources": {
+      "../../build/app/pkg/vn-render.exe": "vn-render.exe",
+      "../../build/app/pkg/libraw.dll": "libraw.dll",
+      "../../build/app/pkg/tools/": "tools/"
+    }
+  }
+}

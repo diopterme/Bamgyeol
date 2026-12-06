@@ -1,0 +1,9 @@
+# 뒤쪽 출력을 그대로 둔 것(lab/gen_settings.py 쪽에서 만듦)
+src/schema.json
+# CSS 는 한 줄에 규칙 하나 모양을 그대로 둠(prettier 는 규칙마다 여러 줄로 풂)
+src/styles.css
+node_modules
+src-tauri
+package
+public
+package-lock.json

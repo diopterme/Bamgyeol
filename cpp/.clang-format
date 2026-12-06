@@ -1,0 +1,19 @@
+# cpp/ 전체 모양 규칙(settings.h 는 생성 파일이라 뺌, .metal 은 --assume-filename=x.cpp 로)
+BasedOnStyle: Google
+IndentWidth: 2
+ColumnLimit: 120
+AccessModifierOffset: -1
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: true
+AllowShortLambdasOnASingleLine: All
+BinPackArguments: true
+BinPackParameters: true
+DerivePointerAlignment: false
+PointerAlignment: Left
+IncludeBlocks: Preserve
+SortIncludes: false
+SpacesBeforeTrailingComments: 1
+FixNamespaceComments: true
+NamespaceIndentation: None
+Standard: c++20

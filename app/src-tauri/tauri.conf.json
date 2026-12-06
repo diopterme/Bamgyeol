@@ -1,0 +1,20 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Bamgyeol",
+  "version": "0.1.0",
+  "identifier": "kr.vn.app",
+  "build": {
+    "frontendDist": "../../build/dist",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [{ "title": "밤결 — 밤하늘 노이즈 제거", "width": 1440, "height": 920, "minWidth": 1100, "minHeight": 720,
+                  "backgroundColor": "#0c1323", "dragDropEnabled": true, "backgroundThrottling": "disabled" }],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost ws://127.0.0.1:*"
+    }
+  },
+  "bundle": { "active": true, "targets": ["app"], "icon": ["icons/icon.png", "icons/icon.icns", "icons/icon.ico"] }
+}
