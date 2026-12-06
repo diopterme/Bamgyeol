@@ -2,7 +2,7 @@
 
 English · [한국어](README.ko.md)
 
-Bamgyeol removes noise from night-sky videos and timelapse photo sequences on macOS and Windows. It aligns neighbouring frames and stacks them. It can also remove flicker, brighten stars and remove specks.
+Bamgyeol removes noise from night-sky videos and timelapse photo sequences on macOS and Windows. It aligns neighboring frames and stacks them. It can also remove flicker, brighten stars and remove specks.
 
 ## Download
 
@@ -19,8 +19,9 @@ Get the latest version from [Releases](https://github.com/diopterme/bamgyeol/rel
 ## Features
 
 - Opens a video (ProRes, HEVC, H.264 and others) or a folder of photos (JXL, TIFF, PNG, JPG, HEIC, AVIF, RAW).
-- Handles sRGB, P3 and Rec.2020 color, SDR, PQ (including Dolby Vision) and HLG brightness, gain maps, and 8, 10 and 16 bit. Frames larger than 8K are processed in strips.
-- Has four blend modes. Fine (the default) keeps moving things sharp. Strong also removes passing planes and satellites. Average takes the plain mean. Echo leaves lights from past frames that fade out.
+- Supports sRGB, P3 and Rec.2020 color. Supports SDR, PQ (including Dolby Vision), HLG and gain maps, in 8, 10 or 16 bit.
+- Processes frames larger than 8K in strips, so they fit in memory.
+- Has four blend modes. Fine (the default) keeps moving things sharp. Strong also removes passing planes and satellites. Average takes the plain mean. Echo keeps fading trails of the lights in past frames.
 - Has two alignment modes. Star align moves the sky and the ground separately. Motion align moves each small tile on its own, for shots where the camera moves.
 - Saves videos as ProRes (default), HEVC or H.264, and photos as HEIC, TIFF, PNG, JPG, JXL or AVIF. It keeps HDR metadata, color tags and EXIF. Result names end with `_denoised`.
 - Computes on the GPU with Metal on macOS and CUDA on Windows. Without a supported GPU it uses the CPU.
@@ -64,7 +65,7 @@ Start Bamgyeol as a server on one computer and open its screen in a browser on a
 - Stop it with `Ctrl+C` or `pkill -f "Bamgyeol --server"` on macOS, and `taskkill /IM Bamgyeol.exe` on Windows.
 - Only one Bamgyeol runs on a computer. If the app or the server is already running, the second one quits.
 - The server shares the queue with the app and starts waiting jobs when it starts.
-- In the browser you pick files on the server's drives. Drag and drop and the "show result" buttons do not work remotely. Reloading the page keeps the open source, the current tab and the sky brush strokes until the server restarts.
+- In the browser you pick files on the server's drives. Drag and drop and the "show result" buttons do not work remotely. Reloading the page keeps the opened video or folder, the current tab and the sky brush strokes until the server restarts.
 - On a phone in portrait, the picture is on top and the settings are below. Zoom with two fingers.
 - On Windows, allow Bamgyeol in the firewall the first time so other devices can connect.
 
@@ -144,7 +145,7 @@ cd lab && ../.venv/bin/python cpp_bridge.py check_all.py   # the same checks on 
 
 `lab/golden.py` checks whole renders. `make` runs `vn-render` with each settings combination on fixed inputs and records pixel hashes. `check` compares a new build against those hashes. The inputs are in `sample/` and `lab/out/`, which are not in git.
 
-The app self-test opens a source, previews it, walks through the Align tab and the queue, and writes one line per step (`app/src/auto.ts`).
+The app self-test opens a video or folder, previews it, walks through the Align tab and the queue, and writes one line per step (`app/src/auto.ts`).
 
 ```sh
 VN_APP_AUTO=<source> VN_APP_AUTO_OUT=<output folder> VN_APP_AUTO_LOG=<log file> release/Bamgyeol.app/Contents/MacOS/Bamgyeol
