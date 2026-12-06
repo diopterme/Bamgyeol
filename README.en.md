@@ -4,9 +4,13 @@ English · [한국어](README.md)
 
 Bamgyeol removes noise from night-sky videos and timelapse photo sequences on macOS and Windows. It aligns neighboring frames and stacks them. It can also remove flicker, brighten stars and remove specks.
 
+![Original on the left, Bamgyeol result on the right](.github/readme/before_after.jpg)
+
+A part of the Milky Way at 3× zoom. The original is on the left and the result with default settings is on the right. The stars stay and the grainy noise is gone. Every picture in this document is real Bamgyeol output.
+
 ## Download
 
-Get the latest version from [Releases](https://github.com/diopterme/bamgyeol/releases/latest).
+Get the latest version from [Releases](https://github.com/diopterme/Bamgyeol/releases/latest).
 
 | System | File | Requirements |
 |---|---|---|
@@ -16,28 +20,87 @@ Get the latest version from [Releases](https://github.com/diopterme/bamgyeol/rel
 - On macOS, open the dmg and drag Bamgyeol into Applications. The app is signed and notarized.
 - On Windows, run the installer. It installs into your user folder and needs no administrator rights. The installer is not signed, so SmartScreen may warn you. Click "More info", then "Run anyway".
 
-## Features
+## Usage
+
+Work through the five tabs from left to right.
+
+### 1. Open
+
+Pick a video file or a photo folder, or drop it on the window. The app shows the middle frame, the size, the frame count and the color format, then moves on to the Align tab when it finishes opening.
+
+![Open tab](.github/readme/en_open.jpg)
+
+### 2. Align
+
+Choose the alignment mode and check how the app split the sky from the ground. Orange marks the sky and the yellow line is the boundary. Fix wrong areas with the brush and the eraser in the toolbar on the left. The app measures the noise level on its own, and you can also measure it yourself with the box tool.
+
+![Align tab](.github/readme/en_align.jpg)
+
+### 3. Blend · Preview
+
+Set the blend mode, the number of frames to stack and the other controls. Drag the line in the middle of the picture to compare the original (left) with the result (right), and scroll to zoom. Use the strip at the bottom to look at other frames. Click ⓘ next to a control to see an illustrated explanation.
+
+![Blend · Preview tab](.github/readme/en_blend.jpg)
+
+### 4. Save · Jobs
+
+Choose the format (ProRes, HEVC or H.264 for video, JXL, TIFF and others for photos) and the destination, then add the job to the queue. Jobs run one at a time from the top. You can pause a job and resume it later.
+
+![Save · Jobs tab](.github/readme/en_save.jpg)
+
+### 5. Settings
+
+Set the save defaults, the compute device, the memory limit and the color theme. The About section shows the version and the licenses.
+
+![Settings tab](.github/readme/en_settings.jpg)
+
+## Alignment: lining up frames before stacking
+
+Bamgyeol reduces noise by stacking neighboring frames. But the stars move across the sky from frame to frame, and when the camera moves the ground moves too. Stacking without alignment stretches stars and lights into lines. So the app lines up every frame before stacking. There are two modes.
+
+**Star align (default).** For shots from a camera fixed on a tripod. The app moves only the sky to follow the stars and leaves the ground where it is. You check and fix the sky boundary on the Align tab.
+
+![No alignment on the left, Star align on the right](.github/readme/align_star.jpg)
+
+The sky from a 7-frame average at 3× zoom. On the left, without alignment, every star became a dotted line. On the right, with Star align, the stars stay points.
+
+**Motion align.** For shots where the camera moves, like motion timelapses. The app splits the picture into small tiles and aligns each tile on its own, so the ground and the sky can move differently.
+
+![No alignment on the left, Motion align on the right](.github/readme/align_motion.jpg)
+
+The ground from a 7-frame average of a panning shot at 3× zoom. On the left, without alignment, the village lights smear sideways. On the right, with Motion align, they stay sharp.
+
+If the camera moves and Star align is selected, the Align tab warns you with a yellow line.
+
+## Blend modes: how aligned frames are stacked
+
+Noise lands in different places in each frame, so stacking several frames reduces it. The hard part is anything that changes from frame to frame, like car lights, planes and clouds. The four blend modes differ in how they treat these.
+
+The pictures below show the same frame of a winding road with passing cars, made with each mode. All use the default of 7 frames.
+
+| Original | Fine (default) | Strong |
+|---|---|---|
+| ![Original](.github/readme/blend_orig.jpg) | ![Fine](.github/readme/blend_fine.jpg) | ![Strong](.github/readme/blend_strong.jpg) |
+| **Average** | **Echo** | |
+| ![Average](.github/readme/blend_average.jpg) | ![Echo](.github/readme/blend_echo.jpg) | |
+
+- **Fine (default).** Stacks only the pixels that look like the current frame. Moving things stay as they are in the current frame and only the noise goes down. Fits most night-sky shots.
+- **Strong.** Leaves out pixels that differ a lot from the neighboring frames. Passing car lights, planes and satellites disappear.
+- **Average.** Takes the plain mean of all frames. Moving things show up as see-through ghosts.
+- **Echo.** Keeps the current frame and adds the 6 previous frames, each one fainter, keeping only their bright lights. Lights leave trails. By default it does not remove noise. Turn on "Fine mode" under the details to remove noise as well.
+
+In every mode, stacking more frames removes more noise and takes longer.
+
+## Other features
 
 - Opens a video (ProRes, HEVC, H.264 and others) or a folder of photos (JXL, TIFF, PNG, JPG, HEIC, AVIF, RAW).
 - Supports sRGB, P3 and Rec.2020 color. Supports SDR, PQ (including Dolby Vision), HLG and gain maps, in 8, 10 or 16 bit.
 - Processes frames larger than 8K in strips, so they fit in memory.
-- Has four blend modes. Fine (the default) keeps moving things sharp. Strong also removes passing planes and satellites. Average takes the plain mean. Echo keeps fading trails of the lights in past frames.
-- Has two alignment modes. Star align moves the sky and the ground separately. Motion align moves each small tile on its own, for shots where the camera moves.
+- Removes flicker across the whole frame and in parts of it.
 - Saves videos as ProRes (default), HEVC or H.264, and photos as HEIC, TIFF, PNG, JPG, JXL or AVIF. It keeps HDR metadata, color tags and EXIF. Result names end with `_denoised`.
 - Computes on the GPU with Metal on macOS and CUDA on Windows. Without a supported GPU it uses the CPU.
-- Renders queued jobs one after another. You can pause a job and resume it later.
 - Can run as a server, so you can use it from a browser on another device.
 - Shows Korean on a Korean system and English on any other.
-
-## Usage
-
-The app has five tabs.
-
-1. **Open.** Pick a video or a photo folder.
-2. **Align.** Choose the alignment mode, check the sky and ground boundary, and measure the noise.
-3. **Blend · Preview.** Set the blend mode and the other settings, and compare the result with the original.
-4. **Save · Jobs.** Choose the format and the destination, and add the job to the queue.
-5. **Settings.** Set the save defaults, the compute device, the memory limit and the color theme. The About section shows the version and the licenses.
 
 ### Command line
 
@@ -157,4 +220,4 @@ To run the same test remotely, start the app with the same variables and `--serv
 
 Bamgyeol is free software under the [GNU GPL v3 or later](LICENSE). You can use, change and share it. If you share a changed version, you must publish its source code under the same license. It comes with no warranty.
 
-The app bundles [FFmpeg](https://ffmpeg.org) (GPLv3 build) and other programs, such as the JXL tools, LibRaw and ExifTool, each under its own license. Their license texts are in the app's licenses folder. Their source code is in the source bundles on [Releases](https://github.com/diopterme/bamgyeol/releases).
+The app bundles [FFmpeg](https://ffmpeg.org) (GPLv3 build) and other programs, such as the JXL tools, LibRaw and ExifTool, each under its own license. Their license texts are in the app's licenses folder. Their source code is in the source bundles on [Releases](https://github.com/diopterme/Bamgyeol/releases).
