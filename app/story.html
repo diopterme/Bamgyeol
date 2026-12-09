@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- README 애니메이션 찍는 쪽(개발 서버에서만, 앱 빌드에 안 들어감): /story.html?c=star. 찍는 도구 = scripts/record_story.ts -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body { margin: 0; width: 720px; background: #14171f; color: #e8ecf6; font: 600 17px/1.55 "Pretendard", "Apple SD Gothic Neo", system-ui, sans-serif; word-break: keep-all; }
+      svg { display: block; width: 720px; background: #0b0d12; }
+      #say { box-sizing: border-box; height: 78px; padding: 11px 16px 0; }
+      .r { color: #ff7a70; } .o { color: #f0a14f; } .g { color: #46d69c; } .b { color: #6ea3ff; } .y { color: #f3c64f; }
+      b { color: #fff; }
+    </style>
+    <script>
+      // 가짜 시계: 찍는 속도와 상관없이 __step(ms) 만큼만 흐름
+      const real = setTimeout.bind(window);
+      let now = 0,
+        seq = 0,
+        queue = [];
+      performance.now = () => now;
+      window.setTimeout = (fn, ms = 0) => (queue.push({ at: now + ms, id: ++seq, fn }), seq);
+      window.requestAnimationFrame = fn => (queue.push({ at: now + 10, id: ++seq, fn }), seq);
+      window.__step = async ms => {
+        for (const end = now + ms; now < end; ) {
+          now += 10;
+          const due = queue.filter(q => q.at <= now);
+          queue = queue.filter(q => q.at > now);
+          due.sort((a, b) => a.at - b.at || a.id - b.id).forEach(q => q.fn(now));
+          await new Promise(r => real(r, 0));
+        }
+        return window.__done === true;
+      };
+    </script>
+  </head>
+  <body>
+    <svg id="pic"></svg>
+    <div id="say"></div>
+    <script type="module">
+      import { alignCh } from "/src/helpmatch.ts";
+      import { flkPartCh } from "/src/helpmix.ts";
+      import { Stage } from "/src/helppics.tsx";
+      import { stackCh, whyCh } from "/src/helpstack.ts";
+      const ALL = {
+        why: [whyCh[0], 405],
+        star: [alignCh[0], 474],
+        motion: [alignCh[1], 474],
+        fine: [stackCh[0], 474],
+        strong: [stackCh[1], 474],
+        average: [stackCh[2], 474],
+        echo: [stackCh[3], 474],
+        flicker: [flkPartCh[0], 405],
+      };
+      const [chapter, h] = ALL[new URLSearchParams(location.search).get("c")];
+      const svg = document.getElementById("pic");
+      svg.setAttribute("viewBox", `0 0 720 ${h}`);
+      chapter[1](new Stage(svg, document.getElementById("say"), () => true)).then(
+        () => (window.__done = true),
+        e => (window.__fail = String(e)),
+      );
+      window.__ready = h + 78;
+    </script>
+  </body>
+</html>

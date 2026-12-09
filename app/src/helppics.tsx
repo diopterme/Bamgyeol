@@ -1,7 +1,7 @@
 // ⓘ 카드 속 설명 그림(크게, 항목을 눌러 그 항목만 봄).
 // 그림 아래 글이 단계마다 바뀜, 한 번 돌고 멈춤 + 다시 보기. 그림 대본은 helpstories.ts.
 import { useEffect, useRef, useState } from "react";
-import { alignCh, flickerCh, noiseCh, skyCh, type Chapter } from "./helpstories";
+import { flickerCh, noiseCh, skyCh, type Chapter } from "./helpstories";
 import { t } from "./i18n";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -122,7 +122,6 @@ export const Shots = ({
 );
 export const Story = HelpStory;
 
-export const AlignPic = () => <HelpStory chapters={alignCh} h={400} />;
 export const SkyPic = () => <HelpStory chapters={skyCh} h={360} />;
 export const NoisePic = () => <HelpStory chapters={noiseCh} h={360} />;
 export const FlickerPic = () => <HelpStory chapters={flickerCh} h={340} />;

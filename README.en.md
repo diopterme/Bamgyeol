@@ -2,11 +2,11 @@
 
 English · [한국어](README.md)
 
-Bamgyeol removes noise from night-sky videos and timelapse photo sequences on macOS and Windows. It aligns neighboring frames and stacks them. It can also remove flicker, brighten stars and remove specks.
+Bamgyeol removes noise from night-sky videos and timelapse photos on macOS and Windows. It lines up the stars and the ground across several neighboring frames and stacks them. It can also remove timelapse flicker, brighten stars and clean up specks such as satellite trails.
 
-![Original on the left, Bamgyeol result on the right](.github/readme/before_after.jpg)
+![The whole photo on top, three spots enlarged below with the original and the Bamgyeol result](.github/readme/en_noise.jpg)
 
-A part of the Milky Way at 3× zoom. The original is on the left and the result with default settings is on the right. The stars stay and the grainy noise is gone. Every picture in this document is real Bamgyeol output.
+This is a 4K video processed with the default settings. The three yellow boxes are enlarged 5×, with the original on the left and Bamgyeol on the right. The remaining noise is 11 to 14% of the original. Both sides of the enlargements are brightened equally so you can see the noise.
 
 ## Download
 
@@ -20,9 +20,104 @@ Get the latest version from [Releases](https://github.com/diopterme/Bamgyeol/rel
 - On macOS, open the dmg and drag Bamgyeol into Applications. The app is signed and notarized.
 - On Windows, run the installer. It installs into your user folder and needs no administrator rights. The installer is not signed, so SmartScreen may warn you. Click "More info", then "Run anyway".
 
+## How it removes noise
+
+Photos taken in the dark are grainy. This noise lands in different places in every frame, but the stars and hills don't change. If you average several frames, the stars and hills stay and the noise fades.
+
+![Animation: noise goes down as more frames are stacked](.github/readme/en_why.webp)
+
+In this scene, stacking 7 frames cut the noise to 43% of the original. Smoothing what was left brought it down to 12%.
+
+Bamgyeol stacks 7 frames by default, and you can change that. Going up to 15 only takes the noise from 12% to 11%, and it takes about 1.9 times as long.
+
+## Alignment
+
+The stars and the ground are in slightly different places in each frame, so Bamgyeol lines them up before stacking. Choose Star align if the camera stood still and Motion align if it was moving.
+
+### Star align (default)
+
+![Star align animation](.github/readme/en_star.webp)
+
+When the camera stands still, the hills stay in place and only the stars move. If you stack the frames as they are, the stars stretch into lines. If you shift whole frames to match the stars, the hills blur instead. Star align moves only the sky until the stars overlap, and leaves the ground alone. The animation uses every 7th frame to make the motion easier to see.
+
+Bamgyeol finds the boundary between sky and ground for you. Check it on the Align tab and correct it with the brush and eraser if needed. It also detects power lines and poles in front of the sky and keeps them out of the sky area.
+
+### Motion align
+
+![Motion align animation](.github/readme/en_motion.webp)
+
+If you shoot with a slider or a panning head, the ground moves too, and different parts of the picture move in different directions. Motion align splits the picture into small patches, measures how far each one moved, and moves it back before stacking. It can follow swaying trees and drifting clouds, but it's a little slower than Star align.
+
+The yellow arrows in the animation show the motion measured in this scene, drawn 11 times longer.
+
+If the camera was moving and you chose Star align, a yellow line on the Align tab tells you.
+
+## Blend modes
+
+Planes, satellites and car lights are in a different place in every frame, even after alignment. The blend mode decides what happens to them.
+
+| Mode | Passing lights | Good for |
+|---|---|---|
+| Fine (default) | Stay as they are in the current frame | Most night skies |
+| Strong | Disappear | Getting rid of planes and satellites |
+| Average | Leave several faint lines | Scenes with no passing lights, when you want speed |
+| Echo | Get a tail | Car lights or planes that should look like they're flowing |
+
+All the animations below use the same scene with a passing plane.
+
+### Fine
+
+![Fine animation](.github/readme/en_fine.webp)
+
+Fine compares the neighboring frames with the current one and blends only the parts that match. The red marks in the animation are the parts it skipped. The plane stays as it is in the current frame, and the sky comes out smooth because it's a blend of 7 frames.
+
+### Strong
+
+![Strong animation](.github/readme/en_strong.webp)
+
+Strong compares the brightness of each spot across the 7 frames and cuts down any value that stands out in just one of them. A plane is in a different spot in each frame, so it disappears. Car lights and meteors go with it. Use Fine if you want to keep those.
+
+### Average
+
+![Average animation](.github/readme/en_average.webp)
+
+Average blends the 7 frames equally, without comparing them. It's the fastest mode, but a plane leaves several faint lines.
+
+### Echo
+
+![Echo animation](.github/readme/en_echo.webp)
+
+Echo leaves a tail along the path of a plane or a car. It stacks the current frame and the 6 before it, oldest first. Each time it adds a frame, it dims the stack a little and keeps the brighter pixel at each spot. Light in the current frame keeps its full brightness, and older light is fainter.
+
+Use "Echo length" to adjust the tail. The default is 0.6. The sky in this scene is bright enough to hide the tail at that setting, so the animation uses 0.9.
+
+Echo leaves more noise than Fine. In this scene, 19% of the original noise remained with Echo and 12% with Fine. Turning on "Fine mode" reduces it further.
+
+## Flicker, stars and specks
+
+### Removing flicker
+
+![Animation: local flicker is evened out cell by cell](.github/readme/en_flicker.webp)
+
+The brightness of timelapse photos varies a little from one to the next, so the video flickers. Bamgyeol compares neighboring frames and evens out the overall brightness, then divides the picture into cells and corrects each cell. It ignores spots where a plane or satellite passed. This is on by default.
+
+The flicker in the animation was added on purpose and exaggerated.
+
+### Brighten stars
+
+![Off on the left, Brighten stars at 3× on the right](.github/readme/star_boost.jpg)
+
+This makes the stars up to 3 times brighter and leaves the sky almost unchanged. It's off on the left and set to 3× on the right.
+
+### Remove specks
+
+![Off on the left, Remove specks on the right](.github/readme/dust.jpg)
+
+This removes thin lines and dots that appear in only one frame, such as satellite trails, meteors and dust. The right side has it turned on. Wide, bright planes may remain. If they do, switch the blend mode to Strong. It works only with Star align and is off by default.
+
 ## Usage
 
-Work through the five tabs from left to right.
+Go through the tabs from left to right.
 
 ### 1. Open
 
@@ -38,7 +133,7 @@ Choose the alignment mode and check how the app split the sky from the ground. O
 
 ### 3. Blend · Preview
 
-Set the blend mode, the number of frames to stack and the other controls. Drag the line in the middle of the picture to compare the original (left) with the result (right), and scroll to zoom. Use the strip at the bottom to look at other frames. Click ⓘ next to a control to see an illustrated explanation.
+Set the blend mode, the number of frames to stack and the other settings. Drag the line in the middle of the picture to compare the original (left) with the result (right), and scroll to zoom. Use the strip at the bottom to look at other frames. Click ⓘ next to a setting for an animated explanation.
 
 ![Blend · Preview tab](.github/readme/en_blend.jpg)
 
@@ -54,49 +149,11 @@ Set the save defaults, the compute device, the memory limit and the color theme.
 
 ![Settings tab](.github/readme/en_settings.jpg)
 
-## Alignment: lining up frames before stacking
-
-Bamgyeol reduces noise by stacking neighboring frames. But the stars move across the sky from frame to frame, and when the camera moves the ground moves too. Stacking without alignment stretches stars and lights into lines. So the app lines up every frame before stacking. There are two modes.
-
-**Star align (default).** For shots from a camera fixed on a tripod. The app moves only the sky to follow the stars and leaves the ground where it is. You check and fix the sky boundary on the Align tab.
-
-![No alignment on the left, Star align on the right](.github/readme/align_star.jpg)
-
-The sky from a 7-frame average at 3× zoom. On the left, without alignment, every star became a dotted line. On the right, with Star align, the stars stay points.
-
-**Motion align.** For shots where the camera moves, like motion timelapses. The app splits the picture into small tiles and aligns each tile on its own, so the ground and the sky can move differently.
-
-![No alignment on the left, Motion align on the right](.github/readme/align_motion.jpg)
-
-The ground from a 7-frame average of a panning shot at 3× zoom. On the left, without alignment, the village lights smear sideways. On the right, with Motion align, they stay sharp.
-
-If the camera moves and Star align is selected, the Align tab warns you with a yellow line.
-
-## Blend modes: how aligned frames are stacked
-
-Noise lands in different places in each frame, so stacking several frames reduces it. The hard part is anything that changes from frame to frame, like car lights, planes and clouds. The four blend modes differ in how they treat these.
-
-The pictures below show the same frame of a winding road with passing cars, made with each mode. All use the default of 7 frames.
-
-| Original | Fine (default) | Strong |
-|---|---|---|
-| ![Original](.github/readme/blend_orig.jpg) | ![Fine](.github/readme/blend_fine.jpg) | ![Strong](.github/readme/blend_strong.jpg) |
-| **Average** | **Echo** | |
-| ![Average](.github/readme/blend_average.jpg) | ![Echo](.github/readme/blend_echo.jpg) | |
-
-- **Fine (default).** Stacks only the pixels that look like the current frame. Moving things stay as they are in the current frame and only the noise goes down. Fits most night-sky shots.
-- **Strong.** Leaves out pixels that differ a lot from the neighboring frames. Passing car lights, planes and satellites disappear.
-- **Average.** Takes the plain mean of all frames. Moving things show up as see-through ghosts.
-- **Echo.** Keeps the current frame and adds the 6 previous frames, each one fainter, keeping only their bright lights. Lights leave trails. By default it does not remove noise. Turn on "Fine mode" under the details to remove noise as well.
-
-In every mode, stacking more frames removes more noise and takes longer.
-
 ## Other features
 
 - Opens a video (ProRes, HEVC, H.264 and others) or a folder of photos (JXL, TIFF, PNG, JPG, HEIC, AVIF, RAW).
 - Supports sRGB, P3 and Rec.2020 color. Supports SDR, PQ (including Dolby Vision), HLG and gain maps, in 8, 10 or 16 bit.
 - Processes frames larger than 8K in strips, so they fit in memory.
-- Removes flicker across the whole frame and in parts of it.
 - Saves videos as ProRes (default), HEVC or H.264, and photos as HEIC, TIFF, PNG, JPG, JXL or AVIF. It keeps HDR metadata, color tags and EXIF. Result names end with `_denoised`.
 - Computes on the GPU with Metal on macOS and CUDA on Windows. Without a supported GPU it uses the CPU.
 - Can run as a server, so you can use it from a browser on another device.

@@ -3,7 +3,9 @@
 import type { ReactNode } from "react";
 import { Shots, Story } from "./helppics";
 import type { Chapter } from "./helpstories";
-import { flkAgainCh, flkCellsCh, flkLimitCh, flkPartCh, flkWholeCh, flkWindowCh, ghostCh, rangeCh, realChangeCh, rejectCh, stackCh } from "./helpmix";
+import { flkAgainCh, flkCellsCh, flkLimitCh, flkPartCh, flkWholeCh, flkWindowCh, ghostCh, rangeCh, realChangeCh, rejectCh } from "./helpmix";
+import { SCENE_H } from "./helpscene";
+import { stackCh, whyCh } from "./helpstack";
 import { dustModeCh, timelineCh, viewCh } from "./helptools";
 import { reachCh, stillCh } from "./helpalign";
 import { KO, t } from "./i18n";
@@ -16,7 +18,7 @@ export const KNOB_HELP: Record<string, Help> = {
   // ---- 섞기 ----
   stack: {
     title: t("섞기 방식", "Blend mode"),
-    pic: anim(stackCh),
+    pic: anim(stackCh, SCENE_H),
     text: (
       <div>
         {KO ? (
@@ -33,17 +35,7 @@ export const KNOB_HELP: Record<string, Help> = {
   },
   window: {
     title: t("겹칠 장 수", "Frames to stack"),
-    pic: (
-      <Shots
-        items={[
-          [t("3장", "3 frames"), "win_3"],
-          [t("7장 (기본)", "7 frames (default)"), "win_7"],
-          [t("15장", "15 frames"), "win_15"],
-        ]}
-        note={t("겹치는 장이 많을수록 노이즈가 줄어요.", "The more frames you stack, the less noise.")}
-      />
-    ),
-    text: <div>{t("15장씩 겹치면 7장씩보다 시간이 약 1.9배 걸려요.", "Stacking 15 frames takes about 1.9x as long as 7.")}</div>,
+    pic: anim(whyCh, FRAME),
   },
   strength: {
     title: t("'같다'고 볼 범위", "'Same' range"),
@@ -216,8 +208,8 @@ export const KNOB_HELP: Record<string, Help> = {
           [t("켬", "On"), "dust_on"],
         ]}
         note={t(
-          "동그라미 안의 비행기 줄이 사라져요. 별똥별과 먼지도 지워요.",
-          "The plane trail inside the circle disappears. It also removes meteors and dust.",
+          "동그라미 안의 비행기 줄이 사라져요. 별똥별과 먼지도 지워요. 굵고 밝은 비행기는 남을 수 있어요. 그럴 때는 섞기 방식을 강하게로 바꿔 보세요.",
+          "The plane trail inside the circle disappears. It also removes meteors and dust. A wide, bright plane can stay. If it does, try the Strong blend mode.",
         )}
       />
     ),

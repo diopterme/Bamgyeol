@@ -257,10 +257,7 @@ export const KNOBS: Knob[] = [
     t: "sw",
     when: ECHO,
     pair: true,
-    l: t(
-      "켜면 노이즈도 지우고 꼬리를 붙여요. 끄면 노이즈는 그대로 두고 꼬리만 붙여요. 끄면 더 빨라요",
-      "On: removes noise and adds tails. Off: leaves noise as is and adds tails only. Off is faster",
-    ),
+    l: t("켜면 노이즈가 더 줄고, 끄면 더 빨라요", "Turn it on for less noise, or off for more speed"),
   },
   {
     k: "spatial",

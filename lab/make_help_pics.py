@@ -21,7 +21,6 @@ OUT = os.path.join(ROOT, "app/public/help")
 BIN = os.path.join(ROOT, "build/rust/release/vn-render")
 MOV = os.path.join(ROOT, "sample/2022.07.01 Cheongnyang Mountain Chukyung Peak Milky Way Timelapse Bonghwa-gun South Korea/output.mov")
 ANDONG = os.environ.get("ANDONG", "/Volumes/Timelapse/HDR_Image/2025.06.29 AnDongHo Day to Night Milkyway Andong-si South Korea")
-CARS = os.path.join(ROOT, "notes/stack_align/cars_{}.jpg")
 RAW_OFF = {"spatial": "none", "flicker": False, "flicker_local": False, "light_match": 0, "even_denoise": 0}
 
 # 이름: (원본, 시작, 장 수, 가운데 번호, 설정). 겹칠 장 수는 앞뒤 장이 모자라지 않게 15장 렌더
@@ -189,9 +188,6 @@ def main(tmp):
     knob_pics(tmp)
     effect_pics(tmp)
     tool_pics(tmp)
-    # 섞기 방식: 지안재 차 불빛(글자 없는 자리만). 진짜 렌더 그림 notes/stack_align
-    for m in ("similar", "reject", "mean"):
-        Image.open(CARS.format(m)).crop((130, 380, 720, 660)).save(f"{OUT}/stack_{m}.jpg", quality=86)
     car_strips()
 
     total = sum(os.path.getsize(f) for f in glob.glob(OUT + "/*.jpg"))

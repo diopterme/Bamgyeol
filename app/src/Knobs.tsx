@@ -2,7 +2,9 @@
 import { useRef, useState, type ReactNode } from "react";
 import type { Settings } from "./api";
 import { InfoCard } from "./InfoCard";
-import { AlignPic } from "./helppics";
+import { alignCh } from "./helpmatch";
+import { Story } from "./helppics";
+import { SCENE_H } from "./helpscene";
 import { KNOB_HELP } from "./helpknobs";
 import { t } from "./i18n";
 import { GROUPS, K, KNOBS, isChanged, toEngine, toUi, val, type Defaults, type Knob } from "./knobdefs";
@@ -320,7 +322,7 @@ function AlignNone({ none, onClick }: { none: boolean; onClick: () => void }) {
 export function AlignKnobs({ S, D, set, lumaAuto }: Omit<RowProps, "x">) {
   const [more, setMore] = useState(false);
   const [last, setLast] = useState<unknown>("sky"); // 정렬 안 함을 끄면 돌아갈 방식
-  const [ib, ibox] = useInfo(ALIGN_INFO, <AlignPic />, t("정렬은 겹칠 장을 서로 맞춰요", "Alignment lines up the frames to stack"));
+  const [ib, ibox] = useInfo(ALIGN_INFO, <Story chapters={alignCh} h={SCENE_H} />, t("정렬은 겹칠 장을 서로 맞춰요", "Alignment lines up the frames to stack"));
   const a = val(S, D, "align");
   const none = a === "none";
   // 하늘 움직임은 ② 하늘 확인 칸에 재기 단추와 같이(SkyStep)
