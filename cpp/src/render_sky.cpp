@@ -92,7 +92,7 @@ void Renderer::skyGrounds(const Job& job, Aligned& al) {
   VN_PROF("align.skyAndGround");
   auto one = [&](int i) {
     Plane tmp;
-    got[i] = skyAndGround(ref[0], luma(js[i], tmp), reachFor(js[i] - t), &pt, pj[i]);
+    got[i] = skyAndGround(ref[0], luma(js[i], tmp), reachFor(js[i] - t), &pt, pj[i], 1, false);
     if (got[i].sky.kind != SkyModel::None) smallY(js[i]); // 확인용으로 미리(동시에)
   };
   if (su_.compact) { // 16비트 보관(메모리 마지막 수단)이면 밝기 장을 한 번에 여럿 풀지 않게 차례로

@@ -72,9 +72,11 @@ struct SkyGround {
   const std::pair<double, double>* groundPtr() const { return hasGround ? &ground : nullptr; }
 };
 
-// rounds = 곡면 짝 → 맞추기 되풀이 수(1 = 예전 그대로)
+// rounds = 곡면 짝 → 맞추기 되풀이 수(1 = 예전 그대로). findsGround = false 면 땅 밀림을 안 찾음(별 정렬 = 가만있는
+// 카메라: 해 질 녘 차 불빛 줄끼리 우연히 짝지어 가짜 땅 밀림으로 이웃 땅을 옮겼음)
 SkyGround skyAndGround(const Plane& refY, const Plane& imgY, double reach = AL_VOTE_RADIUS,
-                       const Points* pRef = nullptr, const Points* pImg = nullptr, int rounds = 1);
+                       const Points* pRef = nullptr, const Points* pImg = nullptr, int rounds = 1,
+                       bool findsGround = true);
 SkyModel skyTransform(const Plane& refY, const Plane& imgY, double reach = AL_VOTE_RADIUS, const Points* pRef = nullptr,
                       const Points* pImg = nullptr);
 SkyModel translation(double dx, double dy);

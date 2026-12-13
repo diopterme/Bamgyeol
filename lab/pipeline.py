@@ -412,7 +412,7 @@ def aligned_neighbors(frames, t, s, sky=None, idx=None, still=None, steady=None)
         cut = None
         if steady is not None:
             sky, cut = steady_mod.carve(sky, steady)
-        sg = [align.sky_and_ground(ref[..., 0], frames[j][..., 0], reach_for(j - t)) for j in idx]
+        sg = [align.sky_and_ground(ref[..., 0], frames[j][..., 0], reach_for(j - t), ground=False) for j in idx]
         rc = star_cands(ref[..., 0])
         sg = step_skies(ref[..., 0], rc, [star_cands(frames[j][..., 0]) for j in idx], [j - t for j in idx], sky, False, sg)
         sharp = align.sharp_map(rc if steady is None else _off_steady(rc, steady), ref.shape[:2])

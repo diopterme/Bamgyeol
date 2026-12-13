@@ -263,10 +263,10 @@ std::vector<Image> alignedNeighbors(const Frames& frames, int t, const Settings&
     for (size_t i = 0; i < js.size(); ++i) {
       int j = js[i];
       if (points) {
-        sg[i] = skyAndGround(ref[0], (*frames[j])[0], reachFor(j - t), &(*points)[t], &(*points)[j]);
+        sg[i] = skyAndGround(ref[0], (*frames[j])[0], reachFor(j - t), &(*points)[t], &(*points)[j], 1, false);
       } else {
         if (pRef.empty()) pRef = starPoints(ref[0]);
-        sg[i] = skyAndGround(ref[0], (*frames[j])[0], reachFor(j - t), &pRef);
+        sg[i] = skyAndGround(ref[0], (*frames[j])[0], reachFor(j - t), &pRef, nullptr, 1, false);
       }
     }
     std::vector<StarCand> refC = starCands(ref[0]);

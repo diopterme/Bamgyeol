@@ -245,7 +245,7 @@ FixedSky measureSky(const std::vector<const Plane*>& ys, int mid, const Plane& s
     if (int(i) != mid) offsets.push_back(int(i) - mid), nbC.push_back(&c[i]), idx.push_back(i);
   std::vector<SkyGround> sg(idx.size());
   parallelFor(int(idx.size()), [&](int a, int b) {
-    for (int k = a; k < b; ++k) sg[k] = skyAndGround(ref, *ys[idx[k]], reachFor(offsets[k]), &pt[mid], &pt[idx[k]]);
+    for (int k = a; k < b; ++k) sg[k] = skyAndGround(ref, *ys[idx[k]], reachFor(offsets[k]), &pt[mid], &pt[idx[k]], 1, false);
   });
   FixedSky fixed;
   stepSkies(ref, c[mid], nbC, offsets, sky, false, sg, &fixed);

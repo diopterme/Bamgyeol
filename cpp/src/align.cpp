@@ -358,7 +358,7 @@ static void findGround(const std::vector<Candidate>& cands, size_t sky, SkyGroun
 // lab/align.sky_and_ground: 투표 → 맞추기 → 맞은 짝 빼고 다시(AL_VOTE_ROUNDS 번). 첫 후보보다 짝이 많고 위쪽이면 그게
 // 하늘. 하늘 짝들보다 확실히 아래(위 10% > 하늘 아래 10%)이고 하늘 변환과 안 맞는 후보 = 카메라가 움직인 땅.
 SkyGround skyAndGround(const Plane& refY, const Plane& imgY, double reach, const Points* pRef, const Points* pImg,
-                       int rounds) {
+                       int rounds, bool findsGround) {
   Points p0 = pRef ? *pRef : starPoints(refY), q0 = pImg ? *pImg : starPoints(imgY);
   SkyGround r;
   if (int(p0.size()) < AL_MIN_PAIRS || int(q0.size()) < AL_MIN_PAIRS) return r;
@@ -368,7 +368,7 @@ SkyGround skyAndGround(const Plane& refY, const Plane& imgY, double reach, const
   for (size_t k = 1; k < cands.size(); ++k)
     if (cands[k].src.size() > cands[sky].src.size() && cands[k].meanY() < cands[sky].meanY()) sky = k;
   r.sky = curveRounds(cands[sky].model, p0, q0, refY.h, refY.w, rounds);
-  findGround(cands, sky, r);
+  if (findsGround) findGround(cands, sky, r);
   if (stretch(cands[sky].model) > AL_MAX_STRETCH) r.sky = stillSky(r.hasGround);
   return r;
 }

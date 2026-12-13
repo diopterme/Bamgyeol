@@ -95,8 +95,8 @@ def sky_transform(ref_y, img_y, reach=align.VOTE_RADIUS, p_ref=None, p_img=None)
     return _from_model(vncore.sky_transform(ref_y, img_y, reach, p_ref, p_img))
 
 
-def sky_and_ground(ref_y, img_y, reach=align.VOTE_RADIUS, p_ref=None, p_img=None, rounds=1):
-    m, ground = vncore.sky_and_ground(ref_y, img_y, reach, p_ref, p_img, rounds)
+def sky_and_ground(ref_y, img_y, reach=align.VOTE_RADIUS, p_ref=None, p_img=None, rounds=1, ground=True):
+    m, ground = vncore.sky_and_ground(ref_y, img_y, reach, p_ref, p_img, rounds, ground)
     return _from_model(m), None if ground is None else np.array(ground)
 
 

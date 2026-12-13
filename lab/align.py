@@ -83,14 +83,16 @@ def _fit_affine(p_ref, p_img, guess, reach):
     return model
 
 
-def sky_and_ground(ref_y, img_y, reach=VOTE_RADIUS, p_ref=None, p_img=None, rounds=1):
+def sky_and_ground(ref_y, img_y, reach=VOTE_RADIUS, p_ref=None, p_img=None, rounds=1, ground=True):
     """돌려줌: (하늘 변환 ref→img 또는 None, 땅 밀림 (dx, dy) 또는 None).
     투표 → 맞추기 → 맞은 짝을 빼고 다시 투표를 VOTE_ROUNDS 번: 카메라가 움직이면 땅 불빛이
     한 칸에 몰려 회전으로 퍼진 하늘보다 먼저 뽑히기도 함 → 첫 후보보다 짝이 많고 더 위쪽인 후보가 있으면 그것이 하늘.
     짝들이 하늘 짝들보다 확실히 아래(위 10% 지점 > 하늘 아래 10% 지점)이고 하늘 변환과 안 맞는 후보 = 카메라가 움직인 땅
     (밀림 = 짝 차이 가운데 값). 하늘 조각 후보(회전으로 퍼져 첫 맞춤에 안 든 하늘)는 하늘 짝들 사이에 있어 걸러짐.
     '통째로 한 방향' 검사는 안 씀: 7장 떨어지면 광각 렌즈 땅도 위치마다 몇 화소씩 달라짐. 땅이 가만있으면(삼각대) 투표에서
-    0 칸을 빼므로 후보가 안 생겨 땅 = None(그대로). rounds = 곡면 짝 → 맞추기 되풀이 수."""
+    0 칸을 빼므로 후보가 안 생겨 땅 = None(그대로). rounds = 곡면 짝 → 맞추기 되풀이 수.
+    ground=False 면 땅 밀림을 안 찾음(별 정렬 = 가만있는 카메라: 해 질 녘 차 불빛 줄끼리 우연히 짝지어 가짜 땅 밀림으로
+    이웃 땅을 옮겼음)."""
     p_ref = star_points(ref_y) if p_ref is None else p_ref
     p_img = star_points(img_y) if p_img is None else p_img
     if len(p_ref) < MIN_PAIRS or len(p_img) < MIN_PAIRS:
@@ -115,9 +117,9 @@ def sky_and_ground(ref_y, img_y, reach=VOTE_RADIUS, p_ref=None, p_img=None, roun
         if len(c[1]) > len(sky[1]) and c[1][:, 1].mean() < sky[1][:, 1].mean():
             sky = c
     final = _refine_curved(sky[0], p_ref, p_img, ref_y.shape, rounds)
-    ground = None
+    finds, ground = ground, None
     sky_low = np.percentile(sky[1][:, 1], 90)
-    for c in sorted(cands, key=lambda c: -len(c[1])):
+    for c in (sorted(cands, key=lambda c: -len(c[1])) if finds else []):
         med = np.median(c[2] - c[1], axis=0)
         below = np.percentile(c[1][:, 1], 10) > sky_low
         off_sky = np.median(np.linalg.norm(final(c[1]) - c[2], axis=1)) > PAIR_RADIUS

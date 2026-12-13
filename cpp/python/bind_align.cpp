@@ -19,16 +19,16 @@ void bindAlign(py::module_& m) {
       py::arg("p_img") = py::none());
   m.def(
       "sky_and_ground",
-      [](const ArrF& ref, const ArrF& img, double reach, py::object pr, py::object pi, int rounds) {
+      [](const ArrF& ref, const ArrF& img, double reach, py::object pr, py::object pi, int rounds, bool ground) {
         Points a = toPoints(pr), b = toPoints(pi);
         SkyGround sg = skyAndGround(toPlane(ref), toPlane(img), reach, pr.is_none() ? nullptr : &a,
-                                    pi.is_none() ? nullptr : &b, rounds);
+                                    pi.is_none() ? nullptr : &b, rounds, ground);
         return py::make_tuple(fromModel(sg.sky), sg.hasGround
                                                      ? py::object(py::make_tuple(sg.ground.first, sg.ground.second))
                                                      : py::none());
       },
       py::arg("ref_y"), py::arg("img_y"), py::arg("reach") = AL_VOTE_RADIUS, py::arg("p_ref") = py::none(),
-      py::arg("p_img") = py::none(), py::arg("rounds") = 1);
+      py::arg("p_img") = py::none(), py::arg("rounds") = 1, py::arg("ground") = true);
   m.def(
       "keep_sky",
       [](const ArrF& ref, const ArrF& img, const py::tuple& t, const ArrF& mask, bool hasGround) {
